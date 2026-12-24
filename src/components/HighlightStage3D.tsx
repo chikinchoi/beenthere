@@ -233,21 +233,21 @@ export function HighlightStage3D({ trip, pageId }: HighlightStage3DProps) {
 
       // Giant Golden Origami Crane soaring above the roof!
       const crane = createOrizuruModel();
-      crane.group.scale.setScalar(1.65);
-      crane.group.position.set(0, 2.75, 0);
+      crane.group.scale.setScalar(1.45);
+      crane.group.position.set(0, 2.42, 0);
       scene.add(crane.group);
 
       // Mini circling HK Express Plane
       const plane = createAirplaneModel('#7B3FE4');
-      plane.group.scale.setScalar(0.52);
+      plane.group.scale.setScalar(0.5);
       scene.add(plane.group);
 
-      orbit.target.set(0, 1.25, 0);
-      orbit.r = 6.2;
-      orbit.gR = 6.2;
+      orbit.target.set(0, 1.32, 0);
+      orbit.r = 7.1;
+      orbit.gR = 7.1;
 
       tick = (t) => {
-        crane.group.position.y = 2.72 + Math.sin(t * 2.4) * 0.14;
+        crane.group.position.y = 2.42 + Math.sin(t * 2.4) * 0.1;
         crane.group.rotation.y = t * 0.45;
         const flap = Math.sin(t * 4.2) * 0.45;
         crane.leftWing.rotation.z = -flap;
