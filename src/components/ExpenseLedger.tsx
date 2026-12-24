@@ -1,14 +1,5 @@
 import { useState } from 'react';
-import {
-  Check,
-  Copy,
-  Download,
-  Plus,
-  Share2,
-  Trash2,
-  Users,
-  Wallet,
-} from 'lucide-react';
+import { Check, Copy, Download, Plus, Share2, Trash2 } from 'lucide-react';
 import type { ExpenseCategory, ExpenseItem, Trip } from '../types/travel';
 
 interface ExpenseLedgerProps {
@@ -18,13 +9,13 @@ interface ExpenseLedgerProps {
 }
 
 const CATEGORY_META: Record<ExpenseCategory, { label: string; color: string }> = {
-  flights: { label: 'Flights & Seats', color: '#D95D39' },
-  hotels: { label: 'Hotels & Stays', color: '#2B5B84' },
-  transport: { label: 'Car & Transport', color: '#2A7B76' },
-  tickets: { label: 'Museums & Tickets', color: '#C8922E' },
-  food: { label: 'Food & Dining', color: '#B84A62' },
-  cash: { label: 'On-Trip Cash Pool', color: '#5A7D5E' },
-  other: { label: 'Other / Pet Care', color: '#64748B' },
+  flights: { label: 'Flights', color: '#D95D39' },
+  hotels: { label: 'Hotels', color: '#2B5B84' },
+  transport: { label: 'Car / Transport', color: '#2A7B76' },
+  tickets: { label: 'Tickets', color: '#C8922E' },
+  food: { label: 'Food', color: '#B84A62' },
+  cash: { label: 'JPY Cash', color: '#5A7D5E' },
+  other: { label: 'Other', color: '#64748B' },
 };
 
 export function ExpenseLedger({ trip, onAddExpense, onDeleteExpense }: ExpenseLedgerProps) {
@@ -33,15 +24,12 @@ export function ExpenseLedger({ trip, onAddExpense, onDeleteExpense }: ExpenseLe
   const [showShareModal, setShowShareModal] = useState(false);
   const [copiedSummary, setCopiedSummary] = useState(false);
 
-  // Add Expense Form state
   const [name, setName] = useState('');
   const [category, setCategory] = useState<ExpenseCategory>('food');
   const [inputCurrency, setInputCurrency] = useState<'HKD' | 'JPY'>('HKD');
   const [rawAmount, setRawAmount] = useState('');
-  const [paidBy, setPaidBy] = useState(trip.travelers[0] || 'G');
-  const [remarks, setRemarks] = useState('');
 
-  const filteredExpenses = includeOptional
+  const visibleItems = includeOptional
     ? trip.expenses
     : trip.expenses.filter((e) => !e.isOptionalTripCost);
 
@@ -49,28 +37,18 @@ export function ExpenseLedger({ trip, onAddExpense, onDeleteExpense }: ExpenseLe
     .filter((e) => e.isOptionalTripCost)
     .reduce((sum, e) => sum + e.amountHkd, 0);
 
-  const totalHkd = filteredExpenses.reduce((sum, e) => sum + e.amountHkd, 0);
-  const travelerCount = Math.max(1, trip.travelers.length);
-  const perPersonHkd = totalHkd / travelerCount;
+  const totalHkd = visibleItems.reduce((sum, e) => sum + e.amountHkd, 0);
+  const perPersonHkd = totalHkd / Math.max(1, trip.travelers.length);
 
-  // Category breakdown
   const byCategory = (Object.keys(CATEGORY_META) as ExpenseCategory[])
     .map((cat) => {
-      const amount = filteredExpenses
+      const amount = visibleItems
         .filter((e) => e.category === cat)
         .reduce((sum, e) => sum + e.amountHkd, 0);
       return { category: cat, amount, ...CATEGORY_META[cat] };
     })
-    .filter((row) => row.amount > 0)
+    .filter((r) => r.amount > 0)
     .sort((a, b) => b.amount - a.amount);
-
-  // Payer split calculation
-  const payerTotals = trip.travelers.map((person) => {
-    const paid = filteredExpenses
-      .filter((e) => e.paidBy === person)
-      .reduce((sum, e) => sum + e.amountHkd, 0);
-    return { person, paid, balance: paid - perPersonHkd };
-  });
 
   const handleAddSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -84,58 +62,35 @@ export function ExpenseLedger({ trip, onAddExpense, onDeleteExpense }: ExpenseLe
       name: name.trim(),
       category,
       amountHkd,
-      originalAmount: inputCurrency === 'JPY' ? numeric : undefined,
       originalCurrency: inputCurrency,
-      paidBy,
-      remarks: remarks.trim() || (inputCurrency === 'JPY' ? `¥${numeric.toLocaleString()}` : undefined),
+      paidBy: '',
     });
 
     setName('');
     setRawAmount('');
-    setRemarks('');
     setShowAddForm(false);
   };
 
-  const buildShareText = () => {
-    const hotelLines = trip.hotels
-      .map(
-        (h) =>
-          `  • ${h.name} (${h.area}, ${h.nights}N) — HK$${h.priceHkd.toLocaleString('en-US', {
-            minimumFractionDigits: h.priceHkd % 1 === 0 ? 0 : 2,
+  const buildShareText = () =>
+    [
+      `✈️ ${trip.title} (${trip.startDate} – ${trip.endDate})`,
+      `💰 Total: HK$${totalHkd.toLocaleString('en-US', { minimumFractionDigits: 2 })} (HK$${perPersonHkd.toLocaleString('en-US', { minimumFractionDigits: 2 })} / person)`,
+      ``,
+      ...visibleItems.map(
+        (e) =>
+          `• ${e.name}: HK$${e.amountHkd.toLocaleString('en-US', {
+            minimumFractionDigits: e.amountHkd % 1 === 0 ? 0 : 2,
           })}`,
-      )
-      .join('\n');
-
-    const dayLines = trip.days
-      .map((d) => `  Day ${d.dayNumber} (${d.date.slice(5)}): ${d.title}`)
-      .join('\n');
-
-    return [
-      `✈️ ${trip.title} (${trip.startDate} to ${trip.endDate})`,
-      `${trip.days.length} Days · ${trip.travelers.length} Travelers`,
-      ``,
-      `💰 Total Spent${includeOptional ? ' (incl. pet care)' : ' (travel only)'}: HK$${totalHkd.toLocaleString('en-US', { minimumFractionDigits: 2 })} (HK$${perPersonHkd.toLocaleString('en-US', { minimumFractionDigits: 2 })} / person)`,
-      ...byCategory.map(
-        (c) => `  • ${c.label}: HK$${c.amount.toLocaleString('en-US', { minimumFractionDigits: 2 })}`,
       ),
-      ``,
-      `🏨 Where We Stayed:`,
-      hotelLines,
-      ``,
-      `🗺️ Route Highlights:`,
-      dayLines,
-      ``,
-      `Logged on RoamAtlas`,
     ].join('\n');
-  };
 
-  const handleCopyShare = async () => {
+  const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(buildShareText());
       setCopiedSummary(true);
-      setTimeout(() => setCopiedSummary(false), 2200);
+      setTimeout(() => setCopiedSummary(false), 2000);
     } catch {
-      // Fallback ignored
+      // ignore
     }
   };
 
@@ -146,230 +101,157 @@ export function ExpenseLedger({ trip, onAddExpense, onDeleteExpense }: ExpenseLe
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    // Warm paper backdrop
     ctx.fillStyle = '#F7F4EE';
     ctx.fillRect(0, 0, 1080, 1350);
-
-    // Header Navy Band
     ctx.fillStyle = '#14213D';
-    ctx.fillRect(0, 0, 1080, 320);
-
+    ctx.fillRect(0, 0, 1080, 280);
     ctx.fillStyle = '#D95D39';
-    ctx.fillRect(72, 76, 84, 6);
+    ctx.fillRect(72, 68, 76, 6);
 
     ctx.fillStyle = '#E4DDD0';
     ctx.font = '600 22px sans-serif';
-    ctx.fillText(`ROAMATLAS · ${trip.country.toUpperCase()} · ${trip.startDate} — ${trip.endDate}`, 72, 128);
+    ctx.fillText(`ROAMATLAS · ${trip.startDate} — ${trip.endDate}`, 72, 120);
 
     ctx.fillStyle = '#FFFFFF';
-    ctx.font = '700 54px Georgia, serif';
-    ctx.fillText(trip.title, 72, 206);
+    ctx.font = '700 50px Georgia, serif';
+    ctx.fillText(trip.title, 72, 196);
 
-    ctx.fillStyle = '#CBD5E1';
-    ctx.font = '400 26px sans-serif';
-    ctx.fillText(trip.subtitle.slice(0, 62), 72, 260);
-
-    // Big Spend Highlight Card
     ctx.fillStyle = '#FFFFFF';
-    ctx.fillRect(72, 368, 936, 170);
+    ctx.fillRect(72, 330, 936, 155);
     ctx.strokeStyle = '#E4DDD0';
     ctx.lineWidth = 2;
-    ctx.strokeRect(72, 368, 936, 170);
+    ctx.strokeRect(72, 330, 936, 155);
 
     ctx.fillStyle = '#64748B';
     ctx.font = '600 20px sans-serif';
-    ctx.fillText('TOTAL SPENT', 112, 422);
-    ctx.fillText('PER PERSON', 580, 422);
+    ctx.fillText('TOTAL', 110, 384);
+    ctx.fillText('PER PERSON', 580, 384);
 
     ctx.fillStyle = '#14213D';
-    ctx.font = '700 52px monospace';
-    ctx.fillText(`HK$${totalHkd.toLocaleString('en-US', { minimumFractionDigits: 2 })}`, 112, 492);
+    ctx.font = '700 48px monospace';
+    ctx.fillText(`HK$${totalHkd.toLocaleString('en-US', { minimumFractionDigits: 2 })}`, 110, 448);
     ctx.fillStyle = '#D95D39';
-    ctx.fillText(`HK$${perPersonHkd.toLocaleString('en-US', { minimumFractionDigits: 2 })}`, 580, 492);
+    ctx.fillText(`HK$${perPersonHkd.toLocaleString('en-US', { minimumFractionDigits: 2 })}`, 580, 448);
 
-    // Breakdown list
-    ctx.fillStyle = '#14213D';
-    ctx.font = '700 26px Georgia, serif';
-    ctx.fillText('Cost Breakdown', 72, 608);
-
-    byCategory.slice(0, 6).forEach((cat, idx) => {
-      const y = 660 + idx * 54;
-      ctx.fillStyle = cat.color;
-      ctx.fillRect(72, y - 18, 16, 16);
+    visibleItems.slice(0, 13).forEach((item, idx) => {
+      const y = 550 + idx * 54;
+      ctx.fillStyle = CATEGORY_META[item.category].color;
+      ctx.fillRect(72, y - 16, 14, 14);
       ctx.fillStyle = '#1E293B';
-      ctx.font = '500 24px sans-serif';
-      ctx.fillText(cat.label, 104, y - 2);
-      ctx.font = '600 24px monospace';
-      ctx.fillText(`HK$${cat.amount.toLocaleString('en-US', { minimumFractionDigits: 2 })}`, 740, y - 2);
-    });
-
-    // Hotels section
-    ctx.fillStyle = '#14213D';
-    ctx.font = '700 26px Georgia, serif';
-    ctx.fillText('Where We Stayed', 72, 1020);
-
-    trip.hotels.slice(0, 4).forEach((h, idx) => {
-      const y = 1072 + idx * 52;
-      ctx.fillStyle = '#334155';
       ctx.font = '500 23px sans-serif';
-      ctx.fillText(`${h.name} · ${h.area} (${h.nights}N)`, 72, y);
-      ctx.fillStyle = '#2A7B76';
+      ctx.fillText(item.name.slice(0, 40), 102, y - 1);
       ctx.font = '600 23px monospace';
-      ctx.fillText(`HK$${h.priceHkd.toLocaleString('en-US')}`, 800, y);
+      ctx.fillText(
+        `HK$${item.amountHkd.toLocaleString('en-US', { minimumFractionDigits: item.amountHkd % 1 === 0 ? 0 : 2 })}`,
+        760,
+        y - 1,
+      );
     });
-
-    ctx.fillStyle = '#64748B';
-    ctx.font = '500 20px sans-serif';
-    ctx.fillText('Generated by RoamAtlas — Interactive 3D Travel Atlas', 72, 1300);
 
     const link = document.createElement('a');
-    link.download = `${trip.id}-summary-postcard.png`;
+    link.download = `${trip.id}-expenses.png`;
     link.href = canvas.toDataURL('image/png');
     link.click();
   };
 
   return (
-    <div className="expense-view">
-      {/* Top KPI Summary Row */}
-      <section className="panel-card">
-        <div className="panel-header">
-          <div>
-            <span className="section-kicker">Synced from Notion · HKD Ledger</span>
-            <h2 className="card-heading">How Much We Spent</h2>
-          </div>
-
-          <div className="expense-header-actions">
-            {optionalTotal > 0 && (
-              <label className="switch-label">
-                <input
-                  id="toggle-petsitter"
-                  type="checkbox"
-                  checked={includeOptional}
-                  onChange={(e) => setIncludeOptional(e.target.checked)}
-                />
-                <span>Include Bu petsitter (+HK${optionalTotal.toLocaleString('en-US', { minimumFractionDigits: 2 })})</span>
-              </label>
-            )}
-
-            <button
-              id="btn-share-summary"
-              type="button"
-              className="btn-primary-sm"
-              onClick={() => setShowShareModal(true)}
-            >
-              <Share2 size={14} />
-              Share Trip Spend
-            </button>
-          </div>
+    <div className="simple-page">
+      <header className="day-head">
+        <div>
+          <span className="eyebrow">{trip.title}</span>
+          <h1 className="page-h1">Expenses</h1>
         </div>
+        <button
+          id="btn-share-summary"
+          type="button"
+          className="btn-primary-sm"
+          onClick={() => setShowShareModal(true)}
+        >
+          <Share2 size={14} />
+          Share
+        </button>
+      </header>
 
-        <div className="spend-kpi-grid">
-          <div className="kpi-box">
-            <span className="kpi-label">
-              <Wallet size={14} />
-              {includeOptional ? 'Grand Total (All Items)' : 'Pure Travel Spend'}
-            </span>
-            <strong className="kpi-value">
+      {/* Clean Total Summary */}
+      <section className="clean-card">
+        <div className="expense-totals-row">
+          <div>
+            <span className="eyebrow">Total</span>
+            <strong className="big-total">
               HK${totalHkd.toLocaleString('en-US', { minimumFractionDigits: 2 })}
             </strong>
-            <span className="kpi-sub">
-              ≈ ¥{Math.round(totalHkd * trip.exchangeRateHint).toLocaleString()} JPY
-            </span>
           </div>
-
-          <div className="kpi-box">
-            <span className="kpi-label">
-              <Users size={14} />
-              Per Person ({travelerCount} travelers)
-            </span>
-            <strong className="kpi-value is-accent">
+          <div>
+            <span className="eyebrow">Per Person</span>
+            <strong className="big-total is-accent">
               HK${perPersonHkd.toLocaleString('en-US', { minimumFractionDigits: 2 })}
             </strong>
-            <span className="kpi-sub">
-              HK${Math.round(perPersonHkd / Math.max(1, trip.days.length)).toLocaleString()} / person / day
-            </span>
-          </div>
-
-          <div className="kpi-box">
-            <span className="kpi-label">Split Settlement ({trip.travelers.join(' & ')})</span>
-            <div className="split-rows">
-              {payerTotals.map((p) => (
-                <div key={p.person} className="split-row">
-                  <span>
-                    <strong>{p.person}</strong> paid HK$
-                    {p.paid.toLocaleString('en-US', { minimumFractionDigits: 2 })}
-                  </span>
-                  <span className={`split-delta ${p.balance >= 0 ? 'is-pos' : 'is-neg'}`}>
-                    {p.balance >= 0 ? '+' : '-'}HK$
-                    {Math.abs(p.balance).toLocaleString('en-US', { minimumFractionDigits: 2 })}
-                  </span>
-                </div>
-              ))}
-            </div>
           </div>
         </div>
 
-        {/* Stacked Category Proportion Bar */}
-        <div className="category-bar-wrap">
-          <div className="stacked-bar" aria-label="Expense distribution by category">
-            {byCategory.map((cat) => (
+        {/* Stacked Bar */}
+        <div className="bar-pad">
+          <div className="stacked-bar">
+            {byCategory.map((c) => (
               <div
-                key={cat.category}
+                key={c.category}
                 className="stacked-seg"
                 style={{
-                  width: `${(cat.amount / Math.max(1, totalHkd)) * 100}%`,
-                  background: cat.color,
+                  width: `${(c.amount / Math.max(1, totalHkd)) * 100}%`,
+                  background: c.color,
                 }}
-                title={`${cat.label}: HK$${cat.amount.toFixed(2)}`}
               />
             ))}
           </div>
-
-          <div className="category-legend-grid">
-            {byCategory.map((cat) => {
-              const pct = Math.round((cat.amount / Math.max(1, totalHkd)) * 100);
-              return (
-                <div key={cat.category} className="cat-legend-item">
-                  <span className="day-dot" style={{ background: cat.color }} />
-                  <span className="cat-name">{cat.label}</span>
-                  <strong className="cat-amt">
-                    HK${cat.amount.toLocaleString('en-US', { minimumFractionDigits: cat.amount % 1 === 0 ? 0 : 2 })}
-                  </strong>
-                  <span className="cat-pct">{pct}%</span>
-                </div>
-              );
-            })}
+          <div className="cat-chips-row">
+            {byCategory.map((c) => (
+              <span key={c.category} className="cat-mini-chip">
+                <span className="day-dot" style={{ background: c.color }} />
+                {c.label} · HK${Math.round(c.amount).toLocaleString()}
+              </span>
+            ))}
           </div>
         </div>
+
+        {optionalTotal > 0 && (
+          <div className="opt-toggle-bar">
+            <label className="switch-label">
+              <input
+                id="toggle-petsitter"
+                type="checkbox"
+                checked={includeOptional}
+                onChange={(e) => setIncludeOptional(e.target.checked)}
+              />
+              <span>Include Bu petsitter (+HK${optionalTotal.toLocaleString('en-US', { minimumFractionDigits: 2 })})</span>
+            </label>
+          </div>
+        )}
       </section>
 
-      {/* Itemized Expense Table + Add New Expense */}
-      <section className="panel-card">
-        <div className="panel-header">
-          <div>
-            <span className="section-kicker">Itemized Receipts</span>
-            <h2 className="card-heading">All Expenses ({filteredExpenses.length} items)</h2>
-          </div>
+      {/* Item & Amount Only List (No Who Paid!) */}
+      <section className="clean-card">
+        <div className="clean-card-head">
+          <h2>Items ({visibleItems.length})</h2>
           <button
             type="button"
-            className="btn-subtle-sm"
+            className="mini-action-btn"
             onClick={() => setShowAddForm((v) => !v)}
           >
             <Plus size={14} />
-            {showAddForm ? 'Close Form' : 'Add Expense'}
+            Add
           </button>
         </div>
 
         {showAddForm && (
-          <form className="inline-add-form" onSubmit={handleAddSubmit}>
-            <div className="form-row-grid">
-              <input
-                type="text"
-                placeholder="Item name (e.g. Ferry tickets, Ramen)"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                required
-              />
+          <form className="compact-form" onSubmit={handleAddSubmit}>
+            <input
+              type="text"
+              placeholder="Item name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              required
+            />
+            <div className="compact-form-row">
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value as ExpenseCategory)}
@@ -380,132 +262,82 @@ export function ExpenseLedger({ trip, onAddExpense, onDeleteExpense }: ExpenseLe
                   </option>
                 ))}
               </select>
-              <div className="currency-input-group">
-                <select
-                  value={inputCurrency}
-                  onChange={(e) => setInputCurrency(e.target.value as 'HKD' | 'JPY')}
-                >
-                  <option value="HKD">HKD</option>
-                  <option value="JPY">JPY</option>
-                </select>
-                <input
-                  type="number"
-                  step="0.01"
-                  placeholder="Amount"
-                  value={rawAmount}
-                  onChange={(e) => setRawAmount(e.target.value)}
-                  required
-                />
-              </div>
-              <select value={paidBy} onChange={(e) => setPaidBy(e.target.value)}>
-                {trip.travelers.map((t) => (
-                  <option key={t} value={t}>
-                    Paid by {t}
-                  </option>
-                ))}
+              <select
+                value={inputCurrency}
+                onChange={(e) => setInputCurrency(e.target.value as 'HKD' | 'JPY')}
+              >
+                <option value="HKD">HKD</option>
+                <option value="JPY">JPY</option>
               </select>
+              <input
+                type="number"
+                step="0.01"
+                placeholder="Amount"
+                value={rawAmount}
+                onChange={(e) => setRawAmount(e.target.value)}
+                required
+              />
             </div>
-            <input
-              type="text"
-              placeholder="Remarks (optional)"
-              value={remarks}
-              onChange={(e) => setRemarks(e.target.value)}
-            />
-            <div className="inline-form-actions">
-              <button type="submit" className="btn-primary-sm">
-                Add to Ledger
-              </button>
-              <button type="button" className="btn-ghost-sm" onClick={() => setShowAddForm(false)}>
-                Cancel
-              </button>
-            </div>
+            <button type="submit" className="btn-primary-sm">
+              Save
+            </button>
           </form>
         )}
 
-        <div className="table-scroll">
-          <table className="ledger-table">
-            <thead>
-              <tr>
-                <th>Item</th>
-                <th>Category</th>
-                <th>Paid By</th>
-                <th>Remarks</th>
-                <th className="num-col">Amount (HKD)</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {filteredExpenses.map((exp) => {
-                const meta = CATEGORY_META[exp.category];
-                return (
-                  <tr key={exp.id}>
-                    <td className="ledger-item-name">
-                      {exp.name}
-                      {exp.isOptionalTripCost && <span className="opt-tag">Optional</span>}
-                    </td>
-                    <td>
-                      <span className="cat-pill">
-                        <span className="day-dot" style={{ background: meta.color }} />
-                        {meta.label}
-                      </span>
-                    </td>
-                    <td>
-                      <span className="payer-mini">{exp.paidBy}</span>
-                    </td>
-                    <td className="muted-cell">{exp.remarks || '—'}</td>
-                    <td className="num-col mono-num">
-                      HK${exp.amountHkd.toLocaleString('en-US', {
-                        minimumFractionDigits: exp.amountHkd % 1 === 0 ? 0 : 2,
-                      })}
-                    </td>
-                    <td className="action-col">
-                      <button
-                        type="button"
-                        className="trash-btn"
-                        title="Remove expense"
-                        onClick={() => onDeleteExpense(exp.id)}
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <ul className="expense-simple-list">
+          {visibleItems.map((exp) => {
+            const meta = CATEGORY_META[exp.category];
+            return (
+              <li key={exp.id} className="expense-simple-row">
+                <div className="esr-left">
+                  <span className="day-dot" style={{ background: meta.color }} />
+                  <span className="esr-name">{exp.name}</span>
+                </div>
+                <div className="esr-right">
+                  <strong className="mono-amount">
+                    HK${exp.amountHkd.toLocaleString('en-US', {
+                      minimumFractionDigits: exp.amountHkd % 1 === 0 ? 0 : 2,
+                    })}
+                  </strong>
+                  <button
+                    type="button"
+                    className="trash-btn"
+                    aria-label="Remove item"
+                    onClick={() => onDeleteExpense(exp.id)}
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
       </section>
 
-      {/* Share Summary Card Modal */}
       {showShareModal && (
         <div className="modal-backdrop" onClick={() => setShowShareModal(false)}>
           <div
             className="modal-sheet"
             role="dialog"
             aria-modal="true"
-            aria-label="Shareable Trip and Spend Card"
+            aria-label="Share Trip Expenses"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="modal-head">
-              <div>
-                <span className="section-kicker">Tell Friends Where You Went</span>
-                <h3>Shareable Trip & Spend Card</h3>
-              </div>
+              <h3>Share Expenses</h3>
               <button type="button" className="modal-close" onClick={() => setShowShareModal(false)}>
                 ×
               </button>
             </div>
-
             <pre className="share-preview-box">{buildShareText()}</pre>
-
             <div className="modal-actions">
-              <button type="button" className="btn-primary-sm" onClick={handleCopyShare}>
+              <button type="button" className="btn-primary-sm" onClick={handleCopy}>
                 {copiedSummary ? <Check size={14} /> : <Copy size={14} />}
-                {copiedSummary ? 'Copied to Clipboard!' : 'Copy Text Summary'}
+                {copiedSummary ? 'Copied' : 'Copy'}
               </button>
               <button type="button" className="btn-subtle-sm" onClick={handleDownloadPostcard}>
                 <Download size={14} />
-                Download PNG Postcard
+                PNG Card
               </button>
             </div>
           </div>
