@@ -1,5 +1,5 @@
 {
-  "name": "roamatlas",
+  "name": "beenthere",
   "private": true,
   "version": "1.0.0",
   "type": "module",
@@ -10,8 +10,8 @@
     "deploy": "cf deploy"
   },
   "dependencies": {
-    "leaflet": "^1.9.4",
     "lucide-react": "^0.545.0",
+    "maplibre-gl": "^6.23.1",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "three": "^0.180.0"
@@ -19,7 +19,6 @@
   "devDependencies": {
     "@cloudflare/vite-plugin": "^2.2.3",
     "@cloudflare/workers-types": "^5.20261217.1",
-    "@types/leaflet": "^1.9.20",
     "@types/node": "^22.19.0",
     "@types/react": "^19.2.2",
     "@types/react-dom": "^19.2.2",

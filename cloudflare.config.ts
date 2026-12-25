@@ -2,7 +2,7 @@ import { defineConfig } from "cf/config";
 
 export default defineConfig({
 	worker: {
-		name: "roamatlas",
+		name: "beenthere",
 		compatibilityDate: "2026-12-24",
 		entrypoint: "worker/index.ts",
 		observability: {

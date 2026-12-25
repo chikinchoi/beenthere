@@ -27,7 +27,7 @@ export default {
       );
       return jsonResponse({
         ok: true,
-        app: 'RoamAtlas',
+        app: 'beenThere',
         runtime: 'cloudflare-workers-free',
         timestamp: new Date().toISOString(),
       });
@@ -35,7 +35,7 @@ export default {
 
     if (url.pathname === '/api/meta') {
       return jsonResponse({
-        app: 'RoamAtlas',
+        app: 'beenThere',
         version: '1.0.0',
         tier: 'Cloudflare Workers Free Tier',
         storageMode: 'local-indexeddb-plus-json-export',

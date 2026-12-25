@@ -1,4 +1,4 @@
-name: Deploy RoamAtlas to Cloudflare Workers
+name: Deploy beenThere to Cloudflare Workers
 
 on:
   push:

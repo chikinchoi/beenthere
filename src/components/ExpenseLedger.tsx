@@ -110,7 +110,7 @@ export function ExpenseLedger({ trip, onAddExpense, onDeleteExpense }: ExpenseLe
 
     ctx.fillStyle = '#E4DDD0';
     ctx.font = '600 22px sans-serif';
-    ctx.fillText(`ROAMATLAS · ${trip.startDate} — ${trip.endDate}`, 72, 120);
+    ctx.fillText(`BEENTHERE · ${trip.startDate} — ${trip.endDate}`, 72, 120);
 
     ctx.fillStyle = '#FFFFFF';
     ctx.font = '700 50px Georgia, serif';

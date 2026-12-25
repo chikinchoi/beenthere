@@ -164,13 +164,13 @@ export default function App() {
 
   const handleExportBackup = () => {
     const blob = new Blob(
-      [JSON.stringify({ exportedAt: new Date().toISOString(), app: 'RoamAtlas', trips, photos }, null, 2)],
+      [JSON.stringify({ exportedAt: new Date().toISOString(), app: 'beenThere', trips, photos }, null, 2)],
       { type: 'application/json' },
     );
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `roamatlas-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `beenthere-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -210,7 +210,7 @@ export default function App() {
             <span className="brand-mark">
               <Compass size={17} />
             </span>
-            <span className="brand-name">RoamAtlas</span>
+            <span className="brand-name">beenThere</span>
           </button>
 
           <button

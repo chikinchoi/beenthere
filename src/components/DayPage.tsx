@@ -1,16 +1,15 @@
-import { useEffect, useRef, useState } from 'react';
-import L from 'leaflet';
-import 'leaflet/dist/leaflet.css';
+import { useRef, useState } from 'react';
 import {
   Building2,
   Camera,
   ChevronLeft,
   ChevronRight,
-  MapPin,
+  ExternalLink,
   Plus,
 } from 'lucide-react';
 import type { ItineraryDay, ItineraryStop, PhotoMemory, StopCategory, Trip } from '../types/travel';
 import { HighlightStage3D } from './HighlightStage3D';
+import { DayMap3D } from './DayMap3D';
 
 interface DayPageProps {
   trip: Trip;
@@ -38,78 +37,11 @@ export function DayPage({
   const [newCost, setNewCost] = useState('');
   const [newCat, setNewCat] = useState<StopCategory>('sight');
 
-  const mapContainerRef = useRef<HTMLDivElement | null>(null);
-  const mapRef = useRef<L.Map | null>(null);
-  const markersRef = useRef<Map<string, L.Marker>>(new Map());
   const fileTargetRef = useRef<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const stay = trip.hotels.find((h) => h.id === day.stayId);
   const dayPhotos = photos.filter((p) => p.dayNumber === day.dayNumber);
-
-  // Build / refresh single-day Leaflet map
-  useEffect(() => {
-    const el = mapContainerRef.current;
-    if (!el) return;
-
-    if (mapRef.current) {
-      mapRef.current.remove();
-      mapRef.current = null;
-    }
-    markersRef.current.clear();
-
-    const map = L.map(el, {
-      center: [34.42, 133.22],
-      zoom: 12,
-      zoomControl: true,
-      scrollWheelZoom: false,
-    });
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; OpenStreetMap',
-      maxZoom: 19,
-    }).addTo(map);
-    mapRef.current = map;
-
-    const localStops = day.stops.filter((s) => !(s.category === 'flight' && s.name.includes('HKG')));
-    const pts = localStops.length > 0 ? localStops : day.stops;
-    const latlngs: L.LatLngExpression[] = [];
-
-    pts.forEach((stop, idx) => {
-      latlngs.push([stop.lat, stop.lng]);
-      const icon = L.divIcon({
-        className: 'atlas-map-pin-wrap',
-        html: `<div class="atlas-map-pin" style="--pin-color:${day.color}">${idx + 1}</div>`,
-        iconSize: [26, 26],
-        iconAnchor: [13, 13],
-      });
-      const marker = L.marker([stop.lat, stop.lng], { icon }).addTo(map);
-      marker.bindPopup(`<strong>${stop.name}</strong><br/><span>${stop.time}</span>`);
-      marker.on('click', () => setSelectedStopId(stop.id));
-      markersRef.current.set(stop.id, marker);
-    });
-
-    if (latlngs.length > 1) {
-      L.polyline(latlngs, { color: day.color, weight: 3.5, opacity: 0.85 }).addTo(map);
-      map.fitBounds(L.latLngBounds(latlngs), { padding: [32, 32], maxZoom: 15 });
-    } else if (latlngs.length === 1) {
-      map.setView(latlngs[0], 14);
-    }
-
-    return () => {
-      map.remove();
-      mapRef.current = null;
-    };
-  }, [day]);
-
-  const handleSelectStop = (stop: ItineraryStop) => {
-    setSelectedStopId(stop.id);
-    const map = mapRef.current;
-    const marker = markersRef.current.get(stop.id);
-    if (map && marker) {
-      map.flyTo(marker.getLatLng(), Math.max(map.getZoom(), 14), { duration: 0.6 });
-      marker.openPopup();
-    }
-  };
 
   const handleSubmitStop = (e: React.FormEvent) => {
     e.preventDefault();
@@ -178,10 +110,10 @@ export function DayPage({
         </div>
       </header>
 
-      {/* Dedicated Single-Spot 3D Model */}
+      {/* Dedicated Single-Spot 3D Highlight Model */}
       <HighlightStage3D trip={trip} pageId={day.dayNumber} />
 
-      {/* Compact Hotel Pill (1 line, no extra text) */}
+      {/* Compact Hotel Pill */}
       {stay && (
         <div className="stay-strip">
           <div className="stay-strip-left">
@@ -196,7 +128,7 @@ export function DayPage({
         </div>
       )}
 
-      {/* Stops + Compact Day Map Split */}
+      {/* Stops + 3D Map Split */}
       <div className="day-grid">
         <section className="clean-card">
           <div className="clean-card-head">
@@ -253,11 +185,14 @@ export function DayPage({
           <ol className="min-stops">
             {day.stops.map((stop, idx) => {
               const stopPhotos = dayPhotos.filter((p) => p.stopId === stop.id);
+              const gmapHref = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                `${stop.name} ${stop.area}`,
+              )}`;
               return (
                 <li
                   key={stop.id}
                   className={`min-stop-row ${selectedStopId === stop.id ? 'is-selected' : ''}`}
-                  onClick={() => handleSelectStop(stop)}
+                  onClick={() => setSelectedStopId(stop.id)}
                 >
                   <span className="min-stop-num" style={{ background: day.color }}>
                     {idx + 1}
@@ -290,6 +225,16 @@ export function DayPage({
                       })}
                     </span>
                   )}
+                  <a
+                    href={gmapHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="cam-icon-btn"
+                    title="Open in Google Maps"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <ExternalLink size={13} />
+                  </a>
                   <button
                     type="button"
                     className="cam-icon-btn"
@@ -308,14 +253,11 @@ export function DayPage({
           </ol>
         </section>
 
-        <section className="clean-card map-box-card">
-          <div className="clean-card-head">
-            <h2>
-              <MapPin size={15} /> Map
-            </h2>
-          </div>
-          <div ref={mapContainerRef} className="day-leaflet-map" />
-        </section>
+        <DayMap3D
+          day={day}
+          selectedStopId={selectedStopId}
+          onSelectStop={(s) => setSelectedStopId(s.id)}
+        />
       </div>
     </div>
   );

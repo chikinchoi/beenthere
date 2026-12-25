@@ -1,6 +1,6 @@
 import { Building2, ChevronRight, Plane, Wallet } from 'lucide-react';
 import type { Trip } from '../types/travel';
-import { HighlightStage3D } from './HighlightStage3D';
+import { FlightGlobeMap } from './FlightGlobeMap';
 
 interface OverviewPageProps {
   trip: Trip;
@@ -32,8 +32,8 @@ export function OverviewPage({ trip, onOpenDay, onOpenExpenses }: OverviewPagePr
         </button>
       </header>
 
-      {/* 3D Flight Globe Hero */}
-      <HighlightStage3D trip={trip} pageId="overview" />
+      {/* Real 3D Satellite Flight Globe (HKG → Destination) */}
+      <FlightGlobeMap trip={trip} />
 
       {/* Days Jump Grid */}
       <section className="clean-card">

@@ -153,8 +153,8 @@ export function TripHubModal({
       <div className="modal-sheet modal-sheet-wide" onClick={(e) => e.stopPropagation()}>
         <div className="modal-head">
           <div>
-            <span className="section-kicker">All Your Journeys in One Atlas</span>
-            <h3>RoamAtlas Passport ({trips.length} {trips.length === 1 ? 'Trip' : 'Trips'})</h3>
+            <span className="section-kicker">All Your Trips</span>
+            <h3>beenThere Passport ({trips.length} {trips.length === 1 ? 'Trip' : 'Trips'})</h3>
           </div>
           <button type="button" className="modal-close" onClick={onClose}>
             <X size={18} />

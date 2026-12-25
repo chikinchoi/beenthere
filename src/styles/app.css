@@ -313,6 +313,75 @@ button {
   border-color: var(--terracotta);
 }
 
+.h3d-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(20, 33, 61, 0.72);
+  backdrop-filter: blur(8px);
+  color: #ffffff;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.h3d-pill-btn.active {
+  background: var(--terracotta);
+  border-color: var(--terracotta);
+}
+
+.flight-plane-marker {
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.55));
+  pointer-events: none;
+}
+
+.airport-globe-tag {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(20, 33, 61, 0.88);
+  color: #ffffff;
+  border: 1.5px solid #2a7b76;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+.airport-globe-tag.is-dest {
+  border-color: #f4c95d;
+  color: #f4c95d;
+}
+
+.map-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.gmap-link-btn {
+  text-decoration: none;
+  color: var(--teal);
+}
+
+.gmap-popup {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  color: var(--ink);
+}
+
+.gmap-popup a {
+  color: var(--terracotta-dark);
+  font-weight: 700;
+  text-decoration: none;
+  margin-top: 2px;
+}
+
 /* ==================== STAY STRIP & CARDS ==================== */
 .stay-strip {
   display: flex;
