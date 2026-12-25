@@ -1100,25 +1100,70 @@ export function HighlightStage3D({ trip, pageId }: HighlightStage3DProps) {
         addSnowPine(1.35, -0.45, 0.9);
         addSnowPine(-1.25, 0.85, 0.72);
 
-        // === Short-Hair Girl Snowboarder (White Jacket + Black Pants) ===
+        // === Short-Hair Girl Snowboarder (Photo-Matched Outfit!) ===
+        // Geometric white/grey/slate-blue triangle jacket + hood, white gloves,
+        // grey knit beanie with pom-pom, dark short hair, navy-black pants,
+        // black boots & mustard-gold bindings on a dark board!
         const riderPivot = new THREE.Group();
         riderPivot.scale.setScalar(1.32);
         slopeGroup.add(riderPivot);
 
-        const whiteJacketMat = new THREE.MeshStandardMaterial({ color: '#FFFFFF', roughness: 0.42 });
-        const blackPantsMat = new THREE.MeshStandardMaterial({ color: '#141820', roughness: 0.72 });
-        const skinMat = new THREE.MeshStandardMaterial({ color: '#FAD5C0', roughness: 0.55 });
-        const hairMat = new THREE.MeshStandardMaterial({ color: '#2B1D16', roughness: 0.65 });
-        const boardMat = new THREE.MeshStandardMaterial({ color: '#2A7B76', roughness: 0.28, metalness: 0.12 });
-        const boardTipMat = new THREE.MeshStandardMaterial({ color: '#D95D39', roughness: 0.3 });
-        const goggleMat = new THREE.MeshStandardMaterial({ color: '#F59E0B', roughness: 0.15, metalness: 0.7 });
+        // Procedural geometric camo/triangle canvas texture matching the jacket
+        const jCanvas = document.createElement('canvas');
+        jCanvas.width = 256;
+        jCanvas.height = 256;
+        const jCtx = jCanvas.getContext('2d');
+        if (jCtx) {
+          jCtx.fillStyle = '#F3F5F7';
+          jCtx.fillRect(0, 0, 256, 256);
+          const polys: Array<{ color: string; pts: [number, number][] }> = [
+            { color: '#2F3D4C', pts: [[10, 12], [76, 30], [34, 88]] },
+            { color: '#9BA6B2', pts: [[76, 30], [148, 8], [122, 74]] },
+            { color: '#456178', pts: [[148, 8], [220, 44], [166, 98]] },
+            { color: '#CBD3DC', pts: [[0, 96], [56, 84], [48, 152], [0, 146]] },
+            { color: '#394857', pts: [[56, 84], [134, 72], [110, 142]] },
+            { color: '#536F86', pts: [[134, 72], [202, 92], [162, 162]] },
+            { color: '#A5B0BC', pts: [[202, 92], [256, 60], [256, 138], [198, 146]] },
+            { color: '#263240', pts: [[22, 166], [96, 150], [72, 232]] },
+            { color: '#8C99A6', pts: [[96, 150], [166, 166], [132, 240]] },
+            { color: '#466179', pts: [[166, 166], [244, 154], [222, 238]] },
+            { color: '#DCE2E8', pts: [[110, 142], [166, 166], [134, 72]] },
+          ];
+          for (const poly of polys) {
+            jCtx.beginPath();
+            poly.pts.forEach(([px, py], i) => {
+              if (i === 0) jCtx.moveTo(px, py);
+              else jCtx.lineTo(px, py);
+            });
+            jCtx.closePath();
+            jCtx.fillStyle = poly.color;
+            jCtx.fill();
+          }
+        }
+        const jacketTex = new THREE.CanvasTexture(jCanvas);
+        jacketTex.wrapS = THREE.RepeatWrapping;
+        jacketTex.wrapT = THREE.RepeatWrapping;
+        jacketTex.colorSpace = THREE.SRGBColorSpace;
+        disposables.push(jacketTex);
 
-        // Curved twin-tip snowboard (oriented slightly sideways in snowboard stance!)
+        const camoJacketMat = new THREE.MeshStandardMaterial({ map: jacketTex, roughness: 0.48 });
+        const whiteGloveMat = new THREE.MeshStandardMaterial({ color: '#F7F9FB', roughness: 0.5 });
+        const blackPantsMat = new THREE.MeshStandardMaterial({ color: '#111827', roughness: 0.72 });
+        const bootMat = new THREE.MeshStandardMaterial({ color: '#0F141C', roughness: 0.65 });
+        const bindingMat = new THREE.MeshStandardMaterial({ color: '#C68A35', roughness: 0.42 });
+        const beanieMat = new THREE.MeshStandardMaterial({ color: '#7D868F', roughness: 0.85 });
+        const beanieCuffMat = new THREE.MeshStandardMaterial({ color: '#6C757E', roughness: 0.88 });
+        const skinMat = new THREE.MeshStandardMaterial({ color: '#F6CFB8', roughness: 0.55 });
+        const hairMat = new THREE.MeshStandardMaterial({ color: '#271A14', roughness: 0.65 });
+        const boardMat = new THREE.MeshStandardMaterial({ color: '#382B26', roughness: 0.3, metalness: 0.15 });
+        const boardEdgeMat = new THREE.MeshStandardMaterial({ color: '#6E5A52', roughness: 0.35 });
+
+        // Sleek dark snowboard (sideways stance)
         const boardGroup = new THREE.Group();
         const boardDeck = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.025, 0.62), boardMat);
         boardDeck.position.y = 0.015;
         boardDeck.castShadow = true;
-        const noseTip = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.025, 12), boardTipMat);
+        const noseTip = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.025, 12), boardEdgeMat);
         noseTip.position.set(0, 0.02, 0.31);
         const tailTip = noseTip.clone();
         tailTip.position.z = -0.31;
@@ -1126,41 +1171,47 @@ export function HighlightStage3D({ trip, pageId }: HighlightStage3DProps) {
         boardGroup.rotation.y = 0.35;
         riderPivot.add(boardGroup);
 
-        // Black snow pants (two legs planted on snowboard bindings)
+        // Deep navy-black snow pants + black boots + mustard-gold bindings!
         for (const [lx, lz] of [
           [-0.045, 0.11],
           [0.045, -0.11],
         ]) {
-          const boot = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, 0.1), blackPantsMat);
-          boot.position.set(lx, 0.055, lz);
-          const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.052, 0.16, 6, 8), blackPantsMat);
+          const boot = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.068, 0.105), bootMat);
+          boot.position.set(lx, 0.056, lz);
+          // Mustard-tan binding highback & toe strap
+          const highback = new THREE.Mesh(new THREE.BoxGeometry(0.088, 0.105, 0.028), bindingMat);
+          highback.position.set(lx, 0.095, lz - 0.048);
+          const strap = new THREE.Mesh(new THREE.BoxGeometry(0.092, 0.026, 0.05), bindingMat);
+          strap.position.set(lx, 0.082, lz + 0.015);
+          const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.054, 0.16, 6, 8), blackPantsMat);
           leg.position.set(lx, 0.17, lz * 0.65);
           leg.castShadow = true;
-          riderPivot.add(boot, leg);
+          riderPivot.add(boot, highback, strap, leg);
         }
 
-        // Hips (black pants waist)
-        const hips = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.1, 0.09, 10), blackPantsMat);
+        const hips = new THREE.Mesh(new THREE.CylinderGeometry(0.098, 0.104, 0.09, 10), blackPantsMat);
         hips.position.y = 0.26;
         riderPivot.add(hips);
 
-        // Puffy White Snow Jacket torso + collar
-        const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.16, 6, 12), whiteJacketMat);
+        // Geometric White/Slate-Blue/Charcoal Patchwork Jacket + Puffy Draped Hood!
+        const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.115, 0.17, 6, 14), camoJacketMat);
         torso.position.y = 0.42;
         torso.castShadow = true;
-        const collar = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.032, 8, 14), whiteJacketMat);
-        collar.rotation.x = Math.PI / 2;
-        collar.position.y = 0.54;
-        riderPivot.add(torso, collar);
+        const jacketHem = new THREE.Mesh(new THREE.CylinderGeometry(0.116, 0.125, 0.09, 12), camoJacketMat);
+        jacketHem.position.y = 0.3;
+        const hood = new THREE.Mesh(new THREE.SphereGeometry(0.095, 12, 10), camoJacketMat);
+        hood.scale.set(1.08, 0.82, 0.95);
+        hood.position.set(0, 0.55, -0.095);
+        riderPivot.add(torso, jacketHem, hood);
 
-        // Articulated White Jacket Arms + Black Mittens
+        // Patterned Jacket Sleeves + White Snow Gloves/Mittens!
         const makeArm = (side: -1 | 1) => {
           const arm = new THREE.Group();
-          arm.position.set(side * 0.125, 0.5, 0);
-          const sleeve = new THREE.Mesh(new THREE.CapsuleGeometry(0.042, 0.16, 6, 8), whiteJacketMat);
+          arm.position.set(side * 0.13, 0.5, 0);
+          const sleeve = new THREE.Mesh(new THREE.CapsuleGeometry(0.044, 0.16, 6, 8), camoJacketMat);
           sleeve.position.set(side * 0.06, -0.07, 0.02);
           sleeve.rotation.z = side * 0.55;
-          const mitten = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), blackPantsMat);
+          const mitten = new THREE.Mesh(new THREE.SphereGeometry(0.046, 8, 8), whiteGloveMat);
           mitten.position.set(side * 0.13, -0.15, 0.04);
           arm.add(sleeve, mitten);
           return arm;
@@ -1169,45 +1220,47 @@ export function HighlightStage3D({ trip, pageId }: HighlightStage3DProps) {
         const rightArm = makeArm(1);
         riderPivot.add(leftArm, rightArm);
 
-        // Head + Short Bob Hair (dark brown chin-length bob + bangs!)
+        // Head + Short Straight Dark Hair + Heather-Grey Knit Pom-Pom Beanie!
         const headGroup = new THREE.Group();
         headGroup.position.set(0, 0.66, 0.01);
-        const face = new THREE.Mesh(new THREE.SphereGeometry(0.105, 16, 14), skinMat);
+        const face = new THREE.Mesh(new THREE.SphereGeometry(0.102, 16, 14), skinMat);
         face.castShadow = true;
         headGroup.add(face);
 
-        // Hair crown + back bob
-        const hairTop = new THREE.Mesh(
-          new THREE.SphereGeometry(0.114, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.62),
-          hairMat,
-        );
-        hairTop.position.set(0, 0.012, -0.012);
+        // Short straight dark hair peeking out beneath the grey beanie
         const hairBack = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.108, 0.118, 0.13, 14, 1, false, Math.PI * 0.65, Math.PI * 1.7),
+          new THREE.CylinderGeometry(0.102, 0.114, 0.13, 14, 1, false, Math.PI * 0.62, Math.PI * 1.76),
           hairMat,
         );
-        hairBack.position.set(0, -0.045, -0.015);
-        // Short bob side strands framing her face
-        for (const sx of [-0.092, 0.092]) {
-          const sideBob = new THREE.Mesh(new THREE.CapsuleGeometry(0.036, 0.09, 6, 8), hairMat);
-          sideBob.position.set(sx, -0.035, 0.028);
-          sideBob.rotation.z = sx > 0 ? 0.12 : -0.12;
+        hairBack.position.set(0, -0.045, -0.012);
+        for (const sx of [-0.088, 0.088]) {
+          const sideBob = new THREE.Mesh(new THREE.CapsuleGeometry(0.032, 0.095, 6, 8), hairMat);
+          sideBob.position.set(sx, -0.04, 0.025);
+          sideBob.rotation.z = sx > 0 ? 0.1 : -0.1;
           headGroup.add(sideBob);
         }
-        // Front bangs
-        const bangs = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.045, 0.05), hairMat);
-        bangs.position.set(0, 0.055, 0.085);
-        // Stylish amber ski goggles resting on forehead
-        const goggles = new THREE.Mesh(new THREE.BoxGeometry(0.145, 0.05, 0.045), goggleMat);
-        goggles.position.set(0, 0.072, 0.095);
+
+        // Cozy heather-grey knit beanie dome + ribbed cuff + fluffy pom-pom on top!
+        const beanieDome = new THREE.Mesh(
+          new THREE.SphereGeometry(0.112, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.58),
+          beanieMat,
+        );
+        beanieDome.position.set(0, 0.022, -0.008);
+        beanieDome.rotation.x = -0.16;
+        const beanieCuff = new THREE.Mesh(new THREE.TorusGeometry(0.105, 0.024, 8, 18), beanieCuffMat);
+        beanieCuff.rotation.x = Math.PI / 2 - 0.16;
+        beanieCuff.position.set(0, 0.03, -0.006);
+        const pomPom = new THREE.Mesh(new THREE.SphereGeometry(0.042, 10, 10), beanieMat);
+        pomPom.position.set(0, 0.15, -0.03);
+
         // Cute eyes
         const eyeMat = new THREE.MeshBasicMaterial({ color: '#1E293B' });
-        for (const ex of [-0.036, 0.036]) {
-          const eye = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 8), eyeMat);
-          eye.position.set(ex, 0.005, 0.1);
+        for (const ex of [-0.035, 0.035]) {
+          const eye = new THREE.Mesh(new THREE.SphereGeometry(0.011, 8, 8), eyeMat);
+          eye.position.set(ex, 0.0, 0.098);
           headGroup.add(eye);
         }
-        headGroup.add(hairTop, hairBack, bangs, goggles);
+        headGroup.add(hairBack, beanieDome, beanieCuff, pomPom);
         riderPivot.add(headGroup);
 
         // Comedic Snow-Poof Splash Burst around the face-plant spot!
