@@ -58,6 +58,8 @@ export function DayMap3D({ day, selectedStopId, onSelectStop }: DayMap3DProps) {
     const el = containerRef.current;
     if (!el || pts.length === 0) return;
 
+    maplibregl.setWorkerUrl('/assets/maplibre-gl-worker.mjs');
+
     const map = new maplibregl.Map({
       container: el,
       style:
@@ -104,7 +106,7 @@ export function DayMap3D({ day, selectedStopId, onSelectStop }: DayMap3DProps) {
       markers.push(marker);
     });
 
-    map.on('style.load', () => {
+    map.on('load', () => {
       if (pts.length > 1 && !map.getSource('day-route')) {
         map.addSource('day-route', {
           type: 'geojson',

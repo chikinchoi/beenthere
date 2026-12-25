@@ -156,6 +156,8 @@ export function FlightGlobeMap({ trip }: FlightGlobeMapProps) {
     const span = Math.hypot(toCoord[0] - fromCoord[0], toCoord[1] - fromCoord[1]);
     const initialZoom = span > 45 ? 1.85 : span > 25 ? 2.55 : 3.25;
 
+    maplibregl.setWorkerUrl('/assets/maplibre-gl-worker.mjs');
+
     const map = new maplibregl.Map({
       container: el,
       style:
@@ -199,7 +201,7 @@ export function FlightGlobeMap({ trip }: FlightGlobeMapProps) {
       .setLngLat(toCoord)
       .addTo(map);
 
-    map.on('style.load', () => {
+    map.on('load', () => {
       if (theme === 'vector') {
         try {
           map.setProjection({ type: 'globe' });
