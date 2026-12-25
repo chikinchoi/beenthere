@@ -83,7 +83,9 @@ export function OverviewPage({ trip, onOpenDay, onOpenExpenses }: OverviewPagePr
                       {f.date.slice(5)} · {f.departTime}–{f.arriveTime}
                     </span>
                   </div>
-                  <span className="compact-badge">{f.airline}</span>
+                  <span className="compact-badge">
+                    {f.flightCode.includes('→') ? f.airline : `${f.flightCode} · ${f.airline}`}
+                  </span>
                 </li>
               ))}
             </ul>

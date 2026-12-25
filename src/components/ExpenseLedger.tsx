@@ -178,13 +178,13 @@ export function ExpenseLedger({ trip, onAddExpense, onDeleteExpense }: ExpenseLe
           <div>
             <span className="eyebrow">Total</span>
             <strong className="big-total">
-              HK${totalHkd.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+              HK${totalHkd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </strong>
           </div>
           <div>
             <span className="eyebrow">Per Person</span>
             <strong className="big-total is-accent">
-              HK${perPersonHkd.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+              HK${perPersonHkd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </strong>
           </div>
         </div>
