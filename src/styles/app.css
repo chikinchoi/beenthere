@@ -293,6 +293,24 @@ button {
   right: 12px;
   display: flex;
   gap: 5px;
+  z-index: 2;
+}
+
+.hero3d-scene-pills {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: flex;
+  gap: 6px;
+  z-index: 2;
+}
+
+@media (max-width: 520px) {
+  .hero3d-scene-pills .h3d-pill-btn {
+    height: 30px;
+    padding: 0 8px;
+    font-size: 0.7rem;
+  }
 }
 
 .h3d-btn {

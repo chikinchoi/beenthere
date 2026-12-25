@@ -45,8 +45,8 @@ const MELBOURNE_SPOTS: Record<number, { label: string; sub: string }> = {
 const HOKKAIDO_SPOTS: Record<number, { label: string; sub: string }> = {
   1: { label: 'Toyota Road Trip · Driving in Snow', sub: 'Chitose → Sapporo' },
   2: { label: '森林精靈露台 · Ningle Terrace', sub: 'Biei & Furano' },
-  3: { label: '旭川成吉思汗大黑屋 · Jingisukan', sub: 'Asahikawa' },
-  4: { label: 'She Said Yes 💍 · Feb 4 Proposal', sub: 'Hokkaido' },
+  3: { label: 'She Said Yes 💍 · 緩慢北海道', sub: 'Biei · Feb 3' },
+  4: { label: '第74屆札幌雪祭 · Snow Castle', sub: 'Odori Park' },
   5: { label: '羊蹄山 · Mt. Yotei & Niseko', sub: 'Niseko' },
   6: { label: 'Annupuri · Snowboard Day', sub: 'Niseko' },
   7: { label: 'CX583 · Flight Home', sub: 'CTS → HKG' },
@@ -64,6 +64,7 @@ const LIGHTS: Record<
 export function HighlightStage3D({ trip, pageId }: HighlightStage3DProps) {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const [lighting, setLighting] = useState<LightingMode>(pageId === 'overview' ? 'night' : 'sunset');
+  const [day3Scene, setDay3Scene] = useState<'proposal' | 'lonelyTree'>('proposal');
   const lightingRef = useRef(lighting);
   lightingRef.current = lighting;
   const resetRef = useRef(0);
@@ -72,6 +73,7 @@ export function HighlightStage3D({ trip, pageId }: HighlightStage3DProps) {
 
   useEffect(() => {
     setLighting(pageId === 'overview' ? 'night' : 'sunset');
+    setDay3Scene('proposal');
   }, [pageId, trip.id]);
 
   useEffect(() => {
@@ -1183,57 +1185,8 @@ export function HighlightStage3D({ trip, pageId }: HighlightStage3DProps) {
         addSnowPine(1.35, 0.85, 0.95);
         orbit.target.set(0, 0.65, 0);
         tick = (_, dt) => snowTick(dt);
-      } else if (pageId === 3) {
-        // Day 3: Asahikawa Daikokuya Jingisukan Dome Grill + Snow SUV!
-        addPedestal('#E8F1F8', '#22324A');
-        const snowTick = addSnowParticles();
-        const ironMat = new THREE.MeshStandardMaterial({ color: '#1F2937', roughness: 0.45, metalness: 0.6 });
-        const emberMat = new THREE.MeshStandardMaterial({
-          color: '#EA580C',
-          emissive: '#EF4444',
-          emissiveIntensity: 0.9,
-        });
-
-        const stove = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.84, 0.42, 20), ironMat);
-        stove.position.set(-0.35, 0.3, 0);
-        const ember = new THREE.Mesh(new THREE.CylinderGeometry(0.66, 0.66, 0.08, 18), emberMat);
-        ember.position.set(-0.35, 0.52, 0);
-        const domeGrill = new THREE.Mesh(
-          new THREE.SphereGeometry(0.74, 20, 14, 0, Math.PI * 2, 0, Math.PI / 2),
-          ironMat,
-        );
-        domeGrill.scale.set(1, 0.58, 1);
-        domeGrill.position.set(-0.35, 0.55, 0);
-        scene.add(stove, ember, domeGrill);
-
-        const steams: THREE.Mesh[] = [];
-        for (let i = 0; i < 4; i++) {
-          const st = new THREE.Mesh(
-            new THREE.SphereGeometry(0.11, 8, 8),
-            new THREE.MeshStandardMaterial({ color: '#FFFFFF', transparent: true, opacity: 0.72 }),
-          );
-          scene.add(st);
-          steams.push(st);
-        }
-
-        const car = createCarModel('#E2E8F0');
-        car.group.scale.setScalar(1.0);
-        car.group.position.set(0.95, 0.09, 0.45);
-        car.group.rotation.y = -0.5;
-        scene.add(car.group);
-
-        orbit.target.set(0, 0.65, 0);
-        tick = (t, dt) => {
-          snowTick(dt);
-          steams.forEach((st, idx) => {
-            const c = (t * 0.8 + idx * 0.25) % 1;
-            st.position.set(-0.35 + Math.sin(t * 2 + idx) * 0.14, 1.05 + c * 0.85, Math.cos(t * 1.5 + idx) * 0.12);
-            st.scale.setScalar(0.7 + c * 1.15);
-            (st.material as THREE.MeshStandardMaterial).opacity = (1 - c) * 0.7;
-          });
-        };
-      } else if (pageId === 4) {
-        // Day 4 (Feb 4, 2024): THE PROPOSAL IN SNOWY HOKKAIDO (matched to IMG_0452.png!)
+      } else if (pageId === 3 && day3Scene === 'proposal') {
+        // Day 3 (Feb 3, 2024): THE PROPOSAL AT 緩慢北海道 (matched to IMG_0452.png!)
         addPedestal('#EEF5FB', '#22324A');
         const snowTick = addSnowParticles();
 
@@ -1311,7 +1264,7 @@ export function HighlightStage3D({ trip, pageId }: HighlightStage3DProps) {
         const brownPantsMat = new THREE.MeshStandardMaterial({ color: '#2B241E', roughness: 0.72 });
         const whiteShoeMat = new THREE.MeshStandardMaterial({ color: '#F1F5F9', roughness: 0.55 });
 
-        // === HER (Standing Left, x = -0.45, facing right toward him!) ===
+        // === HER (Standing Left, x = -0.46, facing right toward him!) ===
         const bride = new THREE.Group();
         bride.position.set(-0.46, 0.13, 0.08);
         bride.rotation.y = Math.PI / 2;
@@ -1328,11 +1281,9 @@ export function HighlightStage3D({ trip, pageId }: HighlightStage3DProps) {
           leg.castShadow = true;
           bride.add(boot, leg);
         }
-        // Cream puffer down jacket (ribbed quilted puffer!)
         const puffer = new THREE.Mesh(new THREE.CapsuleGeometry(0.125, 0.2, 6, 14), creamPufferMat);
         puffer.position.y = 0.5;
         puffer.castShadow = true;
-        // Her arm extended forward holding his hand / accepting the ring!
         const herArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.044, 0.2, 6, 8), creamPufferMat);
         herArm.position.set(0.02, 0.53, 0.17);
         herArm.rotation.x = Math.PI / 2.2;
@@ -1351,13 +1302,12 @@ export function HighlightStage3D({ trip, pageId }: HighlightStage3DProps) {
         bride.add(puffer, herArm, herHead, herHair, herBeanie);
         scene.add(bride);
 
-        // === HIM (Kneeling on One Knee Right, x = +0.45, facing left toward her!) ===
+        // === HIM (Kneeling on One Knee Right, x = +0.42, facing left toward her!) ===
         const groom = new THREE.Group();
         groom.position.set(0.42, 0.13, 0.08);
         groom.rotation.y = -Math.PI / 2;
         groom.scale.setScalar(1.32);
 
-        // Front bent leg (foot planted flat on snow, knee up!)
         const frontShoe = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.055, 0.13), whiteShoeMat);
         frontShoe.position.set(-0.06, 0.028, 0.18);
         const frontShin = new THREE.Mesh(new THREE.CapsuleGeometry(0.048, 0.18, 6, 8), brownPantsMat);
@@ -1366,7 +1316,6 @@ export function HighlightStage3D({ trip, pageId }: HighlightStage3DProps) {
         frontThigh.position.set(-0.06, 0.23, 0.06);
         frontThigh.rotation.x = Math.PI / 2;
 
-        // Back kneeling leg (knee resting on the snowy road, foot behind!)
         const backThigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.05, 0.19, 6, 8), brownPantsMat);
         backThigh.position.set(0.06, 0.14, -0.04);
         const backShin = new THREE.Mesh(new THREE.CapsuleGeometry(0.046, 0.2, 6, 8), brownPantsMat);
@@ -1375,7 +1324,6 @@ export function HighlightStage3D({ trip, pageId }: HighlightStage3DProps) {
         const backShoe = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.12, 0.06), whiteShoeMat);
         backShoe.position.set(0.06, 0.06, -0.3);
 
-        // Black winter coat + light-grey collar scarf
         const coat = new THREE.Mesh(new THREE.CapsuleGeometry(0.12, 0.22, 6, 12), blackCoatMat);
         coat.position.set(0, 0.41, -0.02);
         coat.castShadow = true;
@@ -1386,7 +1334,6 @@ export function HighlightStage3D({ trip, pageId }: HighlightStage3DProps) {
         scarf.rotation.x = Math.PI / 2;
         scarf.position.set(0, 0.54, -0.01);
 
-        // Arms extended up toward her holding the open ring box!
         for (const ax of [-0.075, 0.075]) {
           const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.042, 0.24, 6, 8), blackCoatMat);
           arm.position.set(ax, 0.49, 0.18);
@@ -1402,7 +1349,6 @@ export function HighlightStage3D({ trip, pageId }: HighlightStage3DProps) {
         );
         groomHair.position.set(0, 0.665, -0.005);
 
-        // Open Velvet Ring Box + Sparkling Diamond Ring!
         const ringBox = new THREE.Mesh(
           new THREE.BoxGeometry(0.075, 0.06, 0.075),
           new THREE.MeshStandardMaterial({ color: '#881337', roughness: 0.5 }),
@@ -1442,7 +1388,6 @@ export function HighlightStage3D({ trip, pageId }: HighlightStage3DProps) {
         );
         scene.add(groom);
 
-        // Soft floating golden-pink sparkles above the ring!
         const sparkles: THREE.Mesh[] = [];
         const spMat = new THREE.MeshBasicMaterial({ color: '#FDE68A', transparent: true, opacity: 0.85 });
         for (let i = 0; i < 6; i++) {
@@ -1467,6 +1412,276 @@ export function HighlightStage3D({ trip, pageId }: HighlightStage3DProps) {
             sp.position.set(Math.cos(ang) * (0.14 + c * 0.25), 0.92 + c * 0.65, 0.08 + Math.sin(ang) * 0.2);
             (sp.material as THREE.MeshBasicMaterial).opacity = (1 - c) * 0.85;
           });
+        };
+      } else if (pageId === 3 && day3Scene === 'lonelyTree') {
+        // Day 3 (Feb 3, 2024): Biei Lonely Tree (聖誕樹) — matched to IMG_1080.jpeg!
+        addPedestal('#EFF6FC', '#22324A');
+        const snowTick = addSnowParticles();
+
+        // Vast gently rolling Biei snowfield crest (pure snowy white!)
+        const snowHillMat = new THREE.MeshStandardMaterial({ color: '#F7FAFD', roughness: 0.78 });
+        const hillCrest = new THREE.Mesh(
+          new THREE.SphereGeometry(2.05, 28, 16, 0, Math.PI * 2, 0, Math.PI * 0.48),
+          snowHillMat,
+        );
+        hillCrest.scale.set(1.06, 0.24, 0.98);
+        hillCrest.position.set(0, 0.04, -0.35);
+        hillCrest.receiveShadow = true;
+        scene.add(hillCrest);
+
+        // === ONE SOLITARY LONELY TREE (聖誕樹) centered on the snowy hilltop crest! ===
+        const lonelyTree = new THREE.Group();
+        lonelyTree.position.set(0, 0.42, -1.08);
+        const treeTrunk = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.032, 0.052, 0.34, 8),
+          new THREE.MeshStandardMaterial({ color: '#4A382E', roughness: 0.9 }),
+        );
+        treeTrunk.position.y = 0.16;
+        lonelyTree.add(treeTrunk);
+
+        const spruceMat = new THREE.MeshStandardMaterial({ color: '#395248', roughness: 0.85, flatShading: true });
+        const frostMat = new THREE.MeshStandardMaterial({ color: '#F1F7FC', roughness: 0.68, flatShading: true });
+        const tiers: Array<[number, number, number]> = [
+          [0.44, 0.42, 0.42],
+          [0.37, 0.38, 0.66],
+          [0.3, 0.35, 0.88],
+          [0.23, 0.32, 1.08],
+          [0.16, 0.28, 1.26],
+          [0.095, 0.24, 1.42],
+        ];
+        tiers.forEach(([rad, h, y], idx) => {
+          const bough = new THREE.Mesh(new THREE.ConeGeometry(rad, h, 8), spruceMat);
+          bough.position.y = y;
+          bough.rotation.y = idx * 0.42;
+          bough.castShadow = true;
+          const frost = new THREE.Mesh(new THREE.ConeGeometry(rad * 0.82, h * 0.56, 8), frostMat);
+          frost.position.y = y + h * 0.18;
+          frost.rotation.y = idx * 0.42 + 0.2;
+          lonelyTree.add(bough, frost);
+        });
+        scene.add(lonelyTree);
+
+        // Shared character materials matching IMG_1080.jpeg
+        const skinMat = new THREE.MeshStandardMaterial({ color: '#F5CBB5', roughness: 0.55 });
+        const darkHairMat = new THREE.MeshStandardMaterial({ color: '#281A14', roughness: 0.65 });
+        const brownBobMat = new THREE.MeshStandardMaterial({ color: '#5D3A28', roughness: 0.62 });
+        const darkPantsMat = new THREE.MeshStandardMaterial({ color: '#1E2530', roughness: 0.78 });
+        const bootMat = new THREE.MeshStandardMaterial({ color: '#1F242D', roughness: 0.7 });
+        const smileMat = new THREE.MeshBasicMaterial({ color: '#1E293B' });
+
+        // === HER (Left foreground, facing right toward him, smiling warmly!) ===
+        // Grey ribbed knit beanie (with tiny black PULL&BEAR tag), brown chin-length bob, bright ocean-blue fluffy knit sweater!
+        const her = new THREE.Group();
+        her.position.set(-0.62, 0.22, 0.66);
+        her.rotation.y = Math.PI / 2 - 0.26;
+        her.scale.setScalar(1.36);
+
+        const blueSweaterMat = new THREE.MeshStandardMaterial({ color: '#2C6F9E', roughness: 0.88 });
+        const greyBeanieMat = new THREE.MeshStandardMaterial({ color: '#9CA5B0', roughness: 0.88 });
+        const beanieTagMat = new THREE.MeshStandardMaterial({ color: '#181C24', roughness: 0.6 });
+
+        for (const lx of [-0.052, 0.052]) {
+          const boot = new THREE.Mesh(new THREE.BoxGeometry(0.078, 0.058, 0.11), bootMat);
+          boot.position.set(lx, 0.03, 0.01);
+          const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.048, 0.22, 6, 8), darkPantsMat);
+          leg.position.set(lx, 0.19, 0);
+          leg.castShadow = true;
+          her.add(boot, leg);
+        }
+        const herSweater = new THREE.Mesh(new THREE.CapsuleGeometry(0.12, 0.22, 6, 14), blueSweaterMat);
+        herSweater.position.y = 0.46;
+        herSweater.castShadow = true;
+        for (const sx of [-1, 1]) {
+          const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.042, 0.2, 6, 8), blueSweaterMat);
+          arm.position.set(sx * 0.135, 0.44, 0.02);
+          arm.rotation.z = sx * 0.18;
+          her.add(arm);
+        }
+        const herHead = new THREE.Mesh(new THREE.SphereGeometry(0.104, 16, 14), skinMat);
+        herHead.position.y = 0.71;
+        // Straight warm-brown chin-length bob hair
+        const herHairBack = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.102, 0.118, 0.14, 14, 1, false, Math.PI * 0.62, Math.PI * 1.76),
+          brownBobMat,
+        );
+        herHairBack.position.set(0, 0.665, -0.014);
+        for (const sx of [-0.09, 0.09]) {
+          const bobSide = new THREE.Mesh(new THREE.CapsuleGeometry(0.03, 0.11, 6, 8), brownBobMat);
+          bobSide.position.set(sx, 0.665, 0.026);
+          her.add(bobSide);
+        }
+        // Heather-grey knit beanie + ribbed cuff + tiny black label tag!
+        const herBeanie = new THREE.Mesh(
+          new THREE.SphereGeometry(0.114, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.58),
+          greyBeanieMat,
+        );
+        herBeanie.position.set(0, 0.74, -0.01);
+        herBeanie.rotation.x = -0.18;
+        const herCuff = new THREE.Mesh(new THREE.TorusGeometry(0.108, 0.024, 8, 18), greyBeanieMat);
+        herCuff.rotation.x = Math.PI / 2 - 0.18;
+        herCuff.position.set(0, 0.745, -0.008);
+        const beanieTag = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.016, 0.012), beanieTagMat);
+        beanieTag.position.set(0.045, 0.76, 0.106);
+        for (const ex of [-0.036, 0.036]) {
+          const eye = new THREE.Mesh(new THREE.TorusGeometry(0.014, 0.004, 6, 10, Math.PI), smileMat);
+          eye.position.set(ex, 0.715, 0.102);
+          her.add(eye);
+        }
+        her.add(herSweater, herHead, herHairBack, herBeanie, herCuff, beanieTag);
+        scene.add(her);
+
+        // === HIM (Right foreground, facing left toward her, smiling warmly!) ===
+        // Black mont-bell winter jacket + slate-blue inner collar trim + light heather-grey hoodie + black-framed glasses!
+        const him = new THREE.Group();
+        him.position.set(0.62, 0.22, 0.66);
+        him.rotation.y = -Math.PI / 2 + 0.26;
+        him.scale.setScalar(1.42);
+
+        const montbellMat = new THREE.MeshStandardMaterial({ color: '#151921', roughness: 0.55 });
+        const greyHoodieMat = new THREE.MeshStandardMaterial({ color: '#CBD5E1', roughness: 0.8 });
+        const blueCollarMat = new THREE.MeshStandardMaterial({ color: '#3B6287', roughness: 0.75 });
+        const blackFrameMat = new THREE.MeshStandardMaterial({ color: '#181C24', roughness: 0.35 });
+
+        for (const lx of [-0.055, 0.055]) {
+          const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.082, 0.06, 0.12), bootMat);
+          shoe.position.set(lx, 0.03, 0.01);
+          const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.052, 0.24, 6, 8), darkPantsMat);
+          leg.position.set(lx, 0.2, 0);
+          leg.castShadow = true;
+          him.add(shoe, leg);
+        }
+        // Black mont-bell outer jacket
+        const jacket = new THREE.Mesh(new THREE.CapsuleGeometry(0.128, 0.23, 6, 14), montbellMat);
+        jacket.position.y = 0.49;
+        jacket.castShadow = true;
+        // Light-grey hoodie front panel + draped hood behind his neck
+        const hoodieFront = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.24, 0.045), greyHoodieMat);
+        hoodieFront.position.set(0, 0.5, 0.112);
+        const hoodieNeck = new THREE.Mesh(new THREE.TorusGeometry(0.088, 0.032, 8, 16), greyHoodieMat);
+        hoodieNeck.rotation.x = Math.PI / 2 + 0.15;
+        hoodieNeck.position.set(0, 0.625, -0.015);
+        // Slate-blue inner collar trim peek
+        const blueCollar = new THREE.Mesh(new THREE.TorusGeometry(0.098, 0.02, 6, 14, Math.PI * 1.1), blueCollarMat);
+        blueCollar.rotation.x = Math.PI / 2;
+        blueCollar.rotation.z = -Math.PI * 0.55;
+        blueCollar.position.set(0, 0.61, 0.01);
+
+        for (const sx of [-1, 1]) {
+          const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.045, 0.22, 6, 8), montbellMat);
+          arm.position.set(sx * 0.145, 0.47, 0.02);
+          arm.rotation.z = sx * 0.15;
+          him.add(arm);
+        }
+        const himHead = new THREE.Mesh(new THREE.SphereGeometry(0.106, 16, 14), skinMat);
+        himHead.position.y = 0.74;
+        const himHair = new THREE.Mesh(
+          new THREE.SphereGeometry(0.116, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.52),
+          darkHairMat,
+        );
+        himHair.position.set(0, 0.76, -0.01);
+        himHair.rotation.x = -0.18;
+        // Black-framed glasses!
+        for (const gx of [-0.038, 0.038]) {
+          const rim = new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.006, 6, 14), blackFrameMat);
+          rim.position.set(gx, 0.742, 0.106);
+          him.add(rim);
+        }
+        const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.006, 0.008), blackFrameMat);
+        bridge.position.set(0, 0.745, 0.106);
+        him.add(jacket, hoodieFront, hoodieNeck, blueCollar, himHead, himHair, bridge);
+        scene.add(him);
+
+        // Camera looks right past the smiling couple to the solitary Lonely Tree centered between them!
+        orbit.target.set(0, 0.85, -0.12);
+        orbit.r = 4.55;
+        orbit.gR = 4.55;
+        orbit.az = 0.02;
+        orbit.gAz = 0.02;
+        orbit.pol = 1.24;
+        orbit.gPol = 1.24;
+
+        tick = (t, dt) => {
+          snowTick(dt);
+          lonelyTree.rotation.z = Math.sin(t * 0.85) * 0.018;
+          her.rotation.z = Math.sin(t * 1.4) * 0.022;
+          him.rotation.z = Math.sin(t * 1.4 + 1.2) * 0.02;
+        };
+      } else if (pageId === 4) {
+        // Day 4 (Feb 4, 2024): 74th Sapporo Snow Festival Giant Snow Castle + Red & White Sapporo TV Tower!
+        addPedestal('#EEF5FC', '#22324A');
+        const snowTick = addSnowParticles();
+
+        const snowSculptMat = new THREE.MeshStandardMaterial({ color: '#F8FAFC', roughness: 0.62 });
+        const iceTrimMat = new THREE.MeshStandardMaterial({
+          color: '#BAE6FD',
+          roughness: 0.25,
+          metalness: 0.15,
+        });
+        const redTowerMat = new THREE.MeshStandardMaterial({ color: '#C83E37', roughness: 0.42 });
+        const whiteTowerMat = new THREE.MeshStandardMaterial({ color: '#F8FAFC', roughness: 0.45 });
+        const clockGlowMat = new THREE.MeshStandardMaterial({
+          color: '#FEF08A',
+          emissive: '#F59E0B',
+          emissiveIntensity: 1.0,
+        });
+
+        // Giant Sculpted Odori Park Snow Castle (left-center)
+        const castle = new THREE.Group();
+        castle.position.set(-0.42, 0.08, 0.08);
+        const wall = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.72, 0.92), snowSculptMat);
+        wall.position.y = 0.36;
+        wall.castShadow = true;
+        const gate = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.42, 0.96), iceTrimMat);
+        gate.position.y = 0.21;
+        const centerKeep = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.62, 0.64), snowSculptMat);
+        centerKeep.position.y = 0.96;
+        const keepSpire = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.56, 4), iceTrimMat);
+        keepSpire.rotation.y = Math.PI / 4;
+        keepSpire.position.y = 1.54;
+        castle.add(wall, gate, centerKeep, keepSpire);
+
+        for (const [tx, tz] of [
+          [-0.64, -0.38],
+          [0.64, -0.38],
+          [-0.64, 0.38],
+          [0.64, 0.38],
+        ]) {
+          const turret = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.2, 1.02, 10), snowSculptMat);
+          turret.position.set(tx, 0.51, tz);
+          turret.castShadow = true;
+          const roof = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.4, 8), iceTrimMat);
+          roof.position.set(tx, 1.2, tz);
+          castle.add(turret, roof);
+        }
+        scene.add(castle);
+
+        // Iconic Red & White Sapporo TV Tower (right-back)
+        const tvTower = new THREE.Group();
+        tvTower.position.set(1.05, 0.08, -0.35);
+        const towerBase = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.42, 1.15, 4), redTowerMat);
+        towerBase.rotation.y = Math.PI / 4;
+        towerBase.position.y = 0.58;
+        const obsDeck = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.26, 0.48), whiteTowerMat);
+        obsDeck.position.y = 1.25;
+        const clockFace = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.14, 0.5), clockGlowMat);
+        clockFace.position.y = 1.25;
+        const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.16, 0.95, 4), redTowerMat);
+        spire.rotation.y = Math.PI / 4;
+        spire.position.y = 1.85;
+        const antenna = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.025, 0.42, 6), whiteTowerMat);
+        antenna.position.y = 2.48;
+        tvTower.add(towerBase, obsDeck, clockFace, spire, antenna);
+        scene.add(tvTower);
+
+        addSnowPine(-1.42, -0.82, 0.85);
+        addSnowPine(0.35, 1.12, 0.72);
+
+        orbit.target.set(0.05, 0.95, 0);
+        orbit.r = 6.2;
+        orbit.gR = 6.2;
+        tick = (t, dt) => {
+          snowTick(dt);
+          clockGlowMat.emissiveIntensity = 0.85 + Math.sin(t * 2.4) * 0.28;
         };
       } else if (pageId === 5) {
         // Day 5: Mount Yotei (Hokkaido's Mt. Fuji) over Niseko!
@@ -1953,7 +2168,7 @@ export function HighlightStage3D({ trip, pageId }: HighlightStage3DProps) {
       disposables.forEach((d) => d.dispose());
       renderer.dispose();
     };
-  }, [pageId, trip.id, theme]);
+  }, [pageId, trip.id, theme, day3Scene]);
 
   const spotsMap =
     theme === 'melbourne'
@@ -1969,14 +2184,37 @@ export function HighlightStage3D({ trip, pageId }: HighlightStage3DProps) {
             : trip.title,
           sub: trip.flights[0] ? `${trip.flights[0].distanceKm.toLocaleString()} km` : trip.country,
         }
-      : spotsMap[pageId] ?? {
-          label: trip.days.find((d) => d.dayNumber === pageId)?.title ?? `Day ${pageId}`,
-          sub: trip.days.find((d) => d.dayNumber === pageId)?.region ?? trip.country,
-        };
+      : theme === 'hokkaido' && pageId === 3 && day3Scene === 'lonelyTree'
+        ? { label: '🎄 Lonely Tree · 聖誕樹', sub: 'Biei · Feb 3' }
+        : spotsMap[pageId] ?? {
+            label: trip.days.find((d) => d.dayNumber === pageId)?.title ?? `Day ${pageId}`,
+            sub: trip.days.find((d) => d.dayNumber === pageId)?.region ?? trip.country,
+          };
 
   return (
     <div className="hero3d-card">
       <div ref={mountRef} className="hero3d-canvas" />
+
+      {theme === 'hokkaido' && pageId === 3 && (
+        <div className="hero3d-scene-pills" role="group" aria-label="Day 3 highlight models">
+          <button
+            type="button"
+            id="btn-scene-proposal"
+            className={`h3d-pill-btn ${day3Scene === 'proposal' ? 'active' : ''}`}
+            onClick={() => setDay3Scene('proposal')}
+          >
+            💍 Proposal
+          </button>
+          <button
+            type="button"
+            id="btn-scene-lonelytree"
+            className={`h3d-pill-btn ${day3Scene === 'lonelyTree' ? 'active' : ''}`}
+            onClick={() => setDay3Scene('lonelyTree')}
+          >
+            🎄 Lonely Tree
+          </button>
+        </div>
+      )}
 
       <div className="hero3d-label">
         <span className="hero3d-sub">{spotInfo.sub}</span>
