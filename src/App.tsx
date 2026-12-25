@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Compass, Globe2, Wallet, X } from 'lucide-react';
+import { Globe2, Wallet, X } from 'lucide-react';
 import { DEFAULT_TRIPS } from './data/japanHiroshimaTrip';
 import {
   compressImageFile,
@@ -207,9 +207,7 @@ export default function App() {
             className="brand-btn"
             onClick={() => navigate('overview')}
           >
-            <span className="brand-mark">
-              <Compass size={17} />
-            </span>
+            <img src="/apple-touch-icon.png" alt="beenThere" className="brand-icon-img" />
             <span className="brand-name">beenThere</span>
           </button>
 

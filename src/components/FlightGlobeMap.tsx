@@ -1,63 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import { Globe, Layers, Play } from 'lucide-react';
+import { Play } from 'lucide-react';
+import { getCleanVectorStyle } from '../lib/mapStyle';
 import type { Trip } from '../types/travel';
 
 interface FlightGlobeMapProps {
   trip: Trip;
 }
 
-type GlobeTheme = 'satellite' | 'vector';
-
-function buildSatelliteGlobeStyle(): maplibregl.StyleSpecification {
-  return {
-    version: 8,
-    projection: { type: 'globe' },
-    sky: {
-      'atmosphere-blend': 0.85,
-    },
-    sources: {
-      esriSat: {
-        type: 'raster',
-        tiles: [
-          'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-        ],
-        tileSize: 256,
-        attribution: 'Esri, Maxar, Earthstar Geographics',
-      },
-      esriLabels: {
-        type: 'raster',
-        tiles: [
-          'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
-        ],
-        tileSize: 256,
-      },
-    },
-    layers: [
-      {
-        id: 'background',
-        type: 'background',
-        paint: { 'background-color': '#0b1628' },
-      },
-      {
-        id: 'esri-sat-layer',
-        type: 'raster',
-        source: 'esriSat',
-      },
-      {
-        id: 'esri-labels-layer',
-        type: 'raster',
-        source: 'esriLabels',
-        paint: { 'raster-opacity': 0.9 },
-      },
-    ],
-  };
-}
-
-/**
- * Generates smooth spherical great-circle interpolation points between two [lng, lat] coordinates
- */
 function greatCircleCoords(
   from: [number, number],
   to: [number, number],
@@ -109,7 +60,6 @@ function calcBearing(a: [number, number], b: [number, number]): number {
 export function FlightGlobeMap({ trip }: FlightGlobeMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
-  const [theme, setTheme] = useState<GlobeTheme>('satellite');
   const [isReplaying, setIsReplaying] = useState(false);
 
   const leg = trip.flights[0];
@@ -152,130 +102,136 @@ export function FlightGlobeMap({ trip }: FlightGlobeMapProps) {
     const el = containerRef.current;
     if (!el) return;
 
+    let disposed = false;
+    let raf = 0;
+    let map: maplibregl.Map | null = null;
+    const markers: maplibregl.Marker[] = [];
+
     const mid: [number, number] = [(fromCoord[0] + toCoord[0]) / 2, (fromCoord[1] + toCoord[1]) / 2];
     const span = Math.hypot(toCoord[0] - fromCoord[0], toCoord[1] - fromCoord[1]);
     const initialZoom = span > 45 ? 1.85 : span > 25 ? 2.55 : 3.25;
 
     maplibregl.setWorkerUrl('/assets/maplibre-gl-worker.mjs');
 
-    const map = new maplibregl.Map({
-      container: el,
-      style:
-        theme === 'satellite'
-          ? buildSatelliteGlobeStyle()
-          : 'https://tiles.openfreemap.org/styles/liberty',
-      center: mid,
-      zoom: initialZoom,
-      pitch: 18,
-      attributionControl: false,
-    });
-    mapRef.current = map;
+    (async () => {
+      const style = await getCleanVectorStyle(true);
+      if (disposed || !containerRef.current) return;
 
-    const arcPoints = greatCircleCoords(fromCoord, toCoord, 100);
-    let raf = 0;
+      map = new maplibregl.Map({
+        container: containerRef.current,
+        style,
+        center: mid,
+        zoom: initialZoom,
+        pitch: 18,
+        attributionControl: false,
+      });
+      mapRef.current = map;
 
-    // Animated SVG Airplane DOM Marker
-    const planeEl = document.createElement('div');
-    planeEl.className = 'flight-plane-marker';
-    planeEl.innerHTML = `
-      <svg viewBox="0 0 24 24" width="28" height="28" fill="#FFFFFF" stroke="#14213D" stroke-width="1.2">
-        <path d="M12 2L14.2 9.2L21 12.2L21 14.3L14.2 12.6L14.2 18.2L17 20L17 21.5L12 20.2L7 21.5L7 20L9.8 18.2L9.8 12.6L3 14.3L3 12.2L9.8 9.2L12 2Z"/>
-      </svg>
-    `;
-    const planeMarker = new maplibregl.Marker({ element: planeEl, rotationAlignment: 'map' })
-      .setLngLat(arcPoints[0])
-      .addTo(map);
+      const arcPoints = greatCircleCoords(fromCoord, toCoord, 100);
 
-    // Airport Pill Markers
-    const makeAirportEl = (code: string, isDest: boolean) => {
-      const d = document.createElement('div');
-      d.className = `airport-globe-tag ${isDest ? 'is-dest' : ''}`;
-      d.textContent = code;
-      return d;
-    };
+      const planeEl = document.createElement('div');
+      planeEl.className = 'flight-plane-marker';
+      planeEl.innerHTML = `
+        <svg viewBox="0 0 24 24" width="28" height="28" fill="#FFFFFF" stroke="#14213D" stroke-width="1.3">
+          <path d="M12 2L14.2 9.2L21 12.2L21 14.3L14.2 12.6L14.2 18.2L17 20L17 21.5L12 20.2L7 21.5L7 20L9.8 18.2L9.8 12.6L3 14.3L3 12.2L9.8 9.2L12 2Z"/>
+        </svg>
+      `;
+      const planeMarker = new maplibregl.Marker({ element: planeEl, rotationAlignment: 'map' })
+        .setLngLat(arcPoints[0])
+        .addTo(map);
+      markers.push(planeMarker);
 
-    const fromMarker = new maplibregl.Marker({ element: makeAirportEl(fromCode, false) })
-      .setLngLat(fromCoord)
-      .addTo(map);
-    const toMarker = new maplibregl.Marker({ element: makeAirportEl(toCode, true) })
-      .setLngLat(toCoord)
-      .addTo(map);
+      const makeAirportEl = (code: string, isDest: boolean) => {
+        const d = document.createElement('div');
+        d.className = `airport-globe-tag ${isDest ? 'is-dest' : ''}`;
+        d.textContent = code;
+        return d;
+      };
 
-    map.on('load', () => {
-      if (theme === 'vector') {
+      markers.push(
+        new maplibregl.Marker({ element: makeAirportEl(fromCode, false) })
+          .setLngLat(fromCoord)
+          .addTo(map),
+        new maplibregl.Marker({ element: makeAirportEl(toCode, true) })
+          .setLngLat(toCoord)
+          .addTo(map),
+      );
+
+      map.on('load', () => {
+        if (!map || disposed) return;
         try {
           map.setProjection({ type: 'globe' });
         } catch {
-          // fallback flat if unsupported
+          // ignore
         }
-      }
 
-      if (!map.getSource('flight-route')) {
-        map.addSource('flight-route', {
-          type: 'geojson',
-          data: {
-            type: 'Feature',
-            properties: {},
-            geometry: {
-              type: 'LineString',
-              coordinates: arcPoints,
+        if (!map.getSource('flight-route')) {
+          map.addSource('flight-route', {
+            type: 'geojson',
+            data: {
+              type: 'Feature',
+              properties: {},
+              geometry: {
+                type: 'LineString',
+                coordinates: arcPoints,
+              },
             },
-          },
-        });
+          });
 
-        map.addLayer({
-          id: 'flight-route-glow',
-          type: 'line',
-          source: 'flight-route',
-          paint: {
-            'line-color': '#F4C95D',
-            'line-width': 7,
-            'line-opacity': 0.28,
-            'line-blur': 4,
-          },
-        });
+          map.addLayer({
+            id: 'flight-route-glow',
+            type: 'line',
+            source: 'flight-route',
+            paint: {
+              'line-color': '#F4C95D',
+              'line-width': 7,
+              'line-opacity': 0.35,
+              'line-blur': 4,
+            },
+          });
 
-        map.addLayer({
-          id: 'flight-route-line',
-          type: 'line',
-          source: 'flight-route',
-          paint: {
-            'line-color': '#D95D39',
-            'line-width': 3,
-            'line-dasharray': [2.2, 1.4],
-          },
-        });
-      }
+          map.addLayer({
+            id: 'flight-route-line',
+            type: 'line',
+            source: 'flight-route',
+            paint: {
+              'line-color': '#D95D39',
+              'line-width': 3.2,
+              'line-dasharray': [2.2, 1.4],
+            },
+          });
+        }
 
-      const startTime = performance.now();
-      const durationMs = 7500;
-      const step = (now: number) => {
-        const u = ((now - startTime) % durationMs) / durationMs;
-        const floatIdx = u * (arcPoints.length - 1);
-        const idx = Math.floor(floatIdx);
-        const nextIdx = Math.min(arcPoints.length - 1, idx + 1);
-        const frac = floatIdx - idx;
+        const startTime = performance.now();
+        const durationMs = 7500;
+        const step = (now: number) => {
+          if (disposed) return;
+          const u = ((now - startTime) % durationMs) / durationMs;
+          const floatIdx = u * (arcPoints.length - 1);
+          const idx = Math.floor(floatIdx);
+          const nextIdx = Math.min(arcPoints.length - 1, idx + 1);
+          const frac = floatIdx - idx;
 
-        const lng = arcPoints[idx][0] + (arcPoints[nextIdx][0] - arcPoints[idx][0]) * frac;
-        const lat = arcPoints[idx][1] + (arcPoints[nextIdx][1] - arcPoints[idx][1]) * frac;
-        const heading = calcBearing(arcPoints[idx], arcPoints[nextIdx]);
+          const lng = arcPoints[idx][0] + (arcPoints[nextIdx][0] - arcPoints[idx][0]) * frac;
+          const lat = arcPoints[idx][1] + (arcPoints[nextIdx][1] - arcPoints[idx][1]) * frac;
+          const heading = calcBearing(arcPoints[idx], arcPoints[nextIdx]);
 
-        planeMarker.setLngLat([lng, lat]);
-        planeMarker.setRotation(heading);
+          planeMarker.setLngLat([lng, lat]);
+          planeMarker.setRotation(heading);
+          raf = requestAnimationFrame(step);
+        };
         raf = requestAnimationFrame(step);
-      };
-      raf = requestAnimationFrame(step);
-    });
+      });
+    })();
 
     return () => {
+      disposed = true;
       cancelAnimationFrame(raf);
-      planeMarker.remove();
-      fromMarker.remove();
-      toMarker.remove();
-      map.remove();
+      markers.forEach((m) => m.remove());
+      map?.remove();
       mapRef.current = null;
     };
-  }, [trip.id, theme, fromCoord[0], fromCoord[1], toCoord[0], toCoord[1], fromCode, toCode]);
+  }, [trip.id, fromCoord[0], fromCoord[1], toCoord[0], toCoord[1], fromCode, toCode]);
 
   return (
     <div className="hero3d-card">
@@ -300,16 +256,6 @@ export function FlightGlobeMap({ trip }: FlightGlobeMapProps) {
         >
           <Play size={12} />
           Fly
-        </button>
-        <button
-          id="btn-toggle-globe-style"
-          type="button"
-          className="h3d-pill-btn"
-          onClick={() => setTheme((t) => (t === 'satellite' ? 'vector' : 'satellite'))}
-          title="Switch Satellite / 3D Vector map"
-        >
-          {theme === 'satellite' ? <Layers size={12} /> : <Globe size={12} />}
-          {theme === 'satellite' ? '3D Map' : 'Satellite'}
         </button>
       </div>
     </div>
