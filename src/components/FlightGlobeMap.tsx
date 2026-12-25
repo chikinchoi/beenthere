@@ -9,42 +9,92 @@ interface FlightGlobeMapProps {
   trip: Trip;
 }
 
-function greatCircleCoords(
+/**
+ * Realistic commercial flight airway waypoints (avoiding straight ruler lines)
+ * matching real-world East China Sea, Pacific jetstream, and SE Asia corridors.
+ */
+const REAL_AIRWAY_WAYPOINTS: Record<string, [number, number][]> = {
+  'HKG-HIJ': [
+    [113.9185, 22.308],  // HKG
+    [118.4, 22.4],       // South of Taiwan Strait
+    [123.2, 24.3],       // East of Taiwan / Ishigaki
+    [127.8, 26.9],       // Okinawa corridor
+    [130.9, 30.9],       // Southern Kyushu / Yakushima
+    [132.9194, 34.4361], // HIJ Hiroshima
+  ],
+  'HKG-MEL': [
+    [113.9185, 22.308],  // HKG
+    [118.6, 15.1],       // West of Luzon
+    [119.9, 4.4],        // Celebes Sea / Borneo
+    [121.8, -5.6],       // Makassar Strait / Sulawesi
+    [128.4, -13.4],      // Timor Sea
+    [135.4, -23.6],      // Northern Territory / Red Centre
+    [141.2, -31.9],      // Outback approach
+    [144.841, -37.669],  // MEL Melbourne
+  ],
+  'HKG-CTS': [
+    [113.9185, 22.308],  // HKG
+    [119.4, 22.5],       // Bashi Channel
+    [124.5, 25.5],       // East China Sea
+    [130.6, 29.8],       // Amami / Pacific side
+    [136.8, 33.6],       // South of Kii Peninsula (jetstream)
+    [141.1, 36.8],       // Off Eastern Honshu
+    [142.3, 40.3],       // Off Iwate coast
+    [141.6923, 42.7752], // CTS Sapporo New Chitose
+  ],
+};
+
+function catmullRomSpline(controlPts: [number, number][], segmentsPerSpan = 22): [number, number][] {
+  if (controlPts.length < 2) return controlPts;
+  const pts = [controlPts[0], ...controlPts, controlPts[controlPts.length - 1]];
+  const out: [number, number][] = [];
+
+  for (let i = 1; i < pts.length - 2; i++) {
+    const p0 = pts[i - 1];
+    const p1 = pts[i];
+    const p2 = pts[i + 1];
+    const p3 = pts[i + 2];
+    for (let s = 0; s < segmentsPerSpan; s++) {
+      const t = s / segmentsPerSpan;
+      const t2 = t * t;
+      const t3 = t2 * t;
+      const lng =
+        0.5 *
+        (2 * p1[0] +
+          (-p0[0] + p2[0]) * t +
+          (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 +
+          (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3);
+      const lat =
+        0.5 *
+        (2 * p1[1] +
+          (-p0[1] + p2[1]) * t +
+          (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 +
+          (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3);
+      out.push([lng, lat]);
+    }
+  }
+  out.push(controlPts[controlPts.length - 1]);
+  return out;
+}
+
+function buildFlightRouteCoords(
+  fromCode: string,
+  toCode: string,
   from: [number, number],
   to: [number, number],
-  steps = 90,
 ): [number, number][] {
-  const toRad = Math.PI / 180;
-  const toDeg = 180 / Math.PI;
-  const lat1 = from[1] * toRad;
-  const lon1 = from[0] * toRad;
-  const lat2 = to[1] * toRad;
-  const lon2 = to[0] * toRad;
-
-  const d =
-    2 *
-    Math.asin(
-      Math.sqrt(
-        Math.sin((lat1 - lat2) / 2) ** 2 +
-          Math.cos(lat1) * Math.cos(lat2) * Math.sin((lon1 - lon2) / 2) ** 2,
-      ),
-    );
-
-  if (d < 1e-6) return [from, to];
-
-  const coords: [number, number][] = [];
-  for (let i = 0; i <= steps; i++) {
-    const f = i / steps;
-    const A = Math.sin((1 - f) * d) / Math.sin(d);
-    const B = Math.sin(f * d) / Math.sin(d);
-    const x = A * Math.cos(lat1) * Math.cos(lon1) + B * Math.cos(lat2) * Math.cos(lon2);
-    const y = A * Math.cos(lat1) * Math.sin(lon1) + B * Math.cos(lat2) * Math.sin(lon2);
-    const z = A * Math.sin(lat1) + B * Math.sin(lat2);
-    const lat = Math.atan2(z, Math.sqrt(x * x + y * y)) * toDeg;
-    const lon = Math.atan2(y, x) * toDeg;
-    coords.push([lon, lat]);
+  const key = `${fromCode}-${toCode}`;
+  if (REAL_AIRWAY_WAYPOINTS[key]) {
+    return catmullRomSpline(REAL_AIRWAY_WAYPOINTS[key], 24);
   }
-  return coords;
+  // Smooth realistic curved airway fallback for custom trips
+  const midLng = (from[0] + to[0]) / 2;
+  const midLat = (from[1] + to[1]) / 2;
+  const dx = to[0] - from[0];
+  const dy = to[1] - from[1];
+  const bend = Math.min(8, Math.hypot(dx, dy) * 0.14);
+  const ctrl: [number, number] = [midLng + (dy > 0 ? bend : -bend * 0.6), midLat - (dx > 0 ? bend * 0.35 : -bend * 0.35)];
+  return catmullRomSpline([from, ctrl, to], 40);
 }
 
 function calcBearing(a: [number, number], b: [number, number]): number {
@@ -127,7 +177,7 @@ export function FlightGlobeMap({ trip }: FlightGlobeMapProps) {
       });
       mapRef.current = map;
 
-      const arcPoints = greatCircleCoords(fromCoord, toCoord, 100);
+      const arcPoints = buildFlightRouteCoords(fromCode, toCode, fromCoord, toCoord);
 
       const planeEl = document.createElement('div');
       planeEl.className = 'flight-plane-marker';
