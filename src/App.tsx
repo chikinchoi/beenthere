@@ -207,7 +207,7 @@ export default function App() {
             className="brand-btn"
             onClick={() => navigate('overview')}
           >
-            <img src="/apple-touch-icon.png" alt="beenThere" className="brand-icon-img" />
+            <img src="/apple-touch-icon.png?v=2" alt="beenThere" className="brand-icon-img" />
             <span className="brand-name">beenThere</span>
           </button>
 
