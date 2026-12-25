@@ -1403,6 +1403,14 @@ button {
   grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
 }
 
+.atlas-trip-grid .day-mini-top {
+  gap: 6px;
+}
+
+.atlas-trip-grid .day-mini-date {
+  margin-left: auto;
+}
+
 .atlas-day-filter-bar {
   display: flex;
   align-items: center;

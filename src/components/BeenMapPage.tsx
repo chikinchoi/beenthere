@@ -214,8 +214,13 @@ export function BeenMapPage({
 
           const popup = new maplibregl.Popup({ offset: 18, maxWidth: '240px' }).setDOMContent(popupEl);
 
+          const isSouthJapan = toCoord[1] > 28 && toCoord[1] < 38;
           markers.push(
-            new maplibregl.Marker({ element: destEl, anchor: 'bottom' })
+            new maplibregl.Marker({
+              element: destEl,
+              anchor: isSouthJapan ? 'top' : 'bottom',
+              offset: isSouthJapan ? [0, 8] : [0, -6],
+            })
               .setLngLat(toCoord)
               .setPopup(popup)
               .addTo(map!),
