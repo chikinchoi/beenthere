@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Globe2, Wallet, X } from 'lucide-react';
+import { Globe2, Map as MapIcon, Wallet, X } from 'lucide-react';
 import { DEFAULT_TRIPS } from './data/japanHiroshimaTrip';
 import {
   compressImageFile,
@@ -13,13 +13,15 @@ import type { ExpenseItem, ItineraryStop, PhotoMemory, Trip } from './types/trav
 import { OverviewPage } from './components/OverviewPage';
 import { DayPage } from './components/DayPage';
 import { ExpenseLedger } from './components/ExpenseLedger';
+import { BeenMapPage } from './components/BeenMapPage';
 import { TripHubModal } from './components/TripHubModal';
 
-type ActivePage = 'overview' | 'expenses' | number;
+type ActivePage = 'overview' | 'atlas' | 'expenses' | number;
 
 function parseHashPage(): ActivePage {
   const hash = window.location.hash.replace(/^#/, '');
   if (hash === 'expenses') return 'expenses';
+  if (hash === 'map' || hash === 'atlas') return 'atlas';
   const match = /^day-(\d+)$/.exec(hash);
   if (match) return Number(match[1]);
   return 'overview';
@@ -52,7 +54,13 @@ export default function App() {
   const navigate = (next: ActivePage) => {
     setPage(next);
     const nextHash =
-      next === 'overview' ? '#trip' : next === 'expenses' ? '#expenses' : `#day-${next}`;
+      next === 'overview'
+        ? '#trip'
+        : next === 'atlas'
+          ? '#map'
+          : next === 'expenses'
+            ? '#expenses'
+            : `#day-${next}`;
     if (window.location.hash !== nextHash) {
       window.history.pushState(null, '', nextHash);
     }
@@ -211,15 +219,27 @@ export default function App() {
             <span className="brand-name">beenThere</span>
           </button>
 
-          <button
-            id="btn-open-passport"
-            type="button"
-            className="passport-btn"
-            onClick={() => setShowTripHub(true)}
-          >
-            <Globe2 size={14} />
-            <span>{activeTrip.country} ({trips.length})</span>
-          </button>
+          <div className="topbar-actions">
+            <button
+              id="nav-atlas"
+              type="button"
+              className={`topbar-map-btn ${page === 'atlas' ? 'active' : ''}`}
+              onClick={() => navigate(page === 'atlas' ? 'overview' : 'atlas')}
+            >
+              <MapIcon size={14} />
+              <span>Map</span>
+            </button>
+
+            <button
+              id="btn-open-passport"
+              type="button"
+              className="passport-btn"
+              onClick={() => setShowTripHub(true)}
+            >
+              <Globe2 size={14} />
+              <span>{activeTrip.country} ({trips.length})</span>
+            </button>
+          </div>
         </div>
 
         {/* Clean Page-Per-Day + Expenses Strip */}
@@ -264,6 +284,18 @@ export default function App() {
             trip={activeTrip}
             onOpenDay={(dayNum) => navigate(dayNum)}
             onOpenExpenses={() => navigate('expenses')}
+          />
+        )}
+
+        {page === 'atlas' && (
+          <BeenMapPage
+            trips={trips}
+            activeTrip={activeTrip}
+            onSelectTrip={(id) => setActiveTripId(id)}
+            onOpenTripDay={(id, dayNum) => {
+              setActiveTripId(id);
+              navigate(dayNum);
+            }}
           />
         )}
 

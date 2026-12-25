@@ -1096,6 +1096,326 @@ button {
   font-weight: 600;
 }
 
+/* ==================== BEEN MAP / ATLAS PAGE ==================== */
+.topbar-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.topbar-map-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 9px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 0.8rem;
+  font-weight: 600;
+  transition: all 0.15s ease;
+}
+
+.topbar-map-btn.active {
+  background: var(--navy);
+  border-color: var(--navy);
+  color: #ffffff;
+}
+
+.atlas-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.atlas-mode-tabs {
+  display: inline-flex;
+  padding: 4px;
+  border-radius: 12px;
+  background: rgba(20, 33, 61, 0.06);
+  border: 1px solid var(--line);
+  gap: 4px;
+}
+
+.atlas-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 9px;
+  border: none;
+  background: transparent;
+  color: var(--ink-soft);
+  font-size: 0.84rem;
+  font-weight: 700;
+  transition: all 0.16s ease;
+}
+
+.atlas-mode-btn.active {
+  background: var(--navy);
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(20, 33, 61, 0.18);
+}
+
+.atlas-trip-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.atlas-trip-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink-soft);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.atlas-trip-chip.active {
+  border-color: var(--navy);
+  color: var(--navy);
+  background: rgba(20, 33, 61, 0.06);
+}
+
+.atlas-stage-card {
+  position: relative;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-md);
+  background: #0d1b33;
+}
+
+.atlas-map-canvas {
+  width: 100%;
+  height: 470px;
+}
+
+.atlas-home-pin {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.atlas-home-pulse {
+  position: absolute;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: rgba(42, 123, 118, 0.35);
+  animation: atlasPulse 2.2s ease-out infinite;
+}
+
+@keyframes atlasPulse {
+  0% {
+    transform: scale(0.6);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(1.75);
+    opacity: 0;
+  }
+}
+
+.atlas-home-tag {
+  position: relative;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #14213d;
+  color: #ffffff;
+  border: 2px solid #2a7b76;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+}
+
+.atlas-world-pin {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px 5px 7px;
+  border-radius: 999px;
+  border: 2px solid #ffffff;
+  background: rgba(20, 33, 61, 0.92);
+  color: #ffffff;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.38);
+  cursor: pointer;
+  transition: transform 0.16s ease;
+}
+
+.atlas-world-pin:hover,
+.atlas-world-pin.is-active {
+  transform: scale(1.06);
+  border-color: var(--pin-accent, #f4c95d);
+}
+
+.awp-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--pin-accent, #d95d39);
+  box-shadow: 0 0 8px var(--pin-accent, #d95d39);
+}
+
+.awp-count {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
+.atlas-trip-pin {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 8px 4px 6px;
+  border-radius: 999px;
+  border: 2px solid #ffffff;
+  background: var(--pin-color, #2b5b84);
+  color: #ffffff;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.32);
+  cursor: pointer;
+}
+
+.atp-emoji {
+  font-size: 13px;
+  line-height: 1;
+}
+
+.atp-day {
+  letter-spacing: 0.02em;
+}
+
+.atlas-replay-beacon {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 3px solid var(--terracotta);
+  display: grid;
+  place-items: center;
+  font-size: 16px;
+  box-shadow: 0 4px 16px rgba(217, 93, 57, 0.5);
+}
+
+.atlas-popup-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-family: var(--font-sans);
+  color: var(--ink);
+  padding: 2px 1px;
+}
+
+.apc-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--teal);
+}
+
+.atlas-popup-card strong {
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+.apc-meta {
+  font-size: 11px;
+  color: var(--ink-soft);
+}
+
+.apc-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 5px;
+}
+
+.apc-btn-primary {
+  border: none;
+  border-radius: 7px;
+  background: var(--navy);
+  color: #ffffff;
+  padding: 5px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.apc-btn-link {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--terracotta-dark);
+  text-decoration: none;
+}
+
+.atlas-stats-bar {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.atlas-stat {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: 12px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  box-shadow: var(--shadow-sm);
+}
+
+.atlas-stat strong {
+  font-family: var(--font-serif);
+  font-size: 1.15rem;
+  color: var(--navy);
+}
+
+.atlas-stat span {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.atlas-trip-grid {
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+}
+
+.atlas-day-filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scrollbar-width: none;
+}
+
+.atlas-day-filter-bar::-webkit-scrollbar {
+  display: none;
+}
+
 /* ==================== MOBILE ==================== */
 @media (max-width: 780px) {
   .day-grid {
@@ -1108,6 +1428,14 @@ button {
 
   .day-leaflet-map {
     height: 280px;
+  }
+
+  .atlas-map-canvas {
+    height: 410px;
+  }
+
+  .atlas-stats-bar {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .compact-form-row {

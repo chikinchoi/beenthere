@@ -77,7 +77,7 @@ function catmullRomSpline(controlPts: [number, number][], segmentsPerSpan = 22):
   return out;
 }
 
-function buildFlightRouteCoords(
+export function buildFlightRouteCoords(
   fromCode: string,
   toCode: string,
   from: [number, number],
@@ -97,7 +97,7 @@ function buildFlightRouteCoords(
   return catmullRomSpline([from, ctrl, to], 40);
 }
 
-function calcBearing(a: [number, number], b: [number, number]): number {
+export function calcBearing(a: [number, number], b: [number, number]): number {
   const toRad = Math.PI / 180;
   const lat1 = a[1] * toRad;
   const lat2 = b[1] * toRad;
