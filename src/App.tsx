@@ -220,7 +220,7 @@ export default function App() {
             onClick={() => setShowTripHub(true)}
           >
             <Globe2 size={14} />
-            <span>Trips</span>
+            <span>{activeTrip.country} ({trips.length})</span>
           </button>
         </div>
 

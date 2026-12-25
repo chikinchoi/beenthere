@@ -37,12 +37,14 @@ export async function loadTrips(): Promise<Trip[]> {
       const req = store.getAll();
       req.onerror = () => reject(req.error);
       req.onsuccess = () => {
-        const rows = req.result as Trip[];
-        if (!rows || rows.length === 0) {
+        const rows = (req.result as Trip[]) ?? [];
+        if (rows.length === 0) {
           resolve(DEFAULT_TRIPS);
-        } else {
-          resolve(rows);
+          return;
         }
+        const existingIds = new Set(rows.map((r) => r.id));
+        const missingDefaults = DEFAULT_TRIPS.filter((t) => !existingIds.has(t.id));
+        resolve([...rows, ...missingDefaults]);
       };
     });
   } catch {

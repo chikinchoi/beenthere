@@ -14,7 +14,7 @@ const CATEGORY_META: Record<ExpenseCategory, { label: string; color: string }> =
   transport: { label: 'Car / Transport', color: '#2A7B76' },
   tickets: { label: 'Tickets', color: '#C8922E' },
   food: { label: 'Food', color: '#B84A62' },
-  cash: { label: 'JPY Cash', color: '#5A7D5E' },
+  cash: { label: 'Cash', color: '#5A7D5E' },
   other: { label: 'Other', color: '#64748B' },
 };
 
@@ -222,7 +222,10 @@ export function ExpenseLedger({ trip, onAddExpense, onDeleteExpense }: ExpenseLe
                 checked={includeOptional}
                 onChange={(e) => setIncludeOptional(e.target.checked)}
               />
-              <span>Include Bu petsitter (+HK${optionalTotal.toLocaleString('en-US', { minimumFractionDigits: 2 })})</span>
+              <span>
+                Include {trip.expenses.find((e) => e.isOptionalTripCost)?.name ?? 'Optional'} (+HK$
+                {optionalTotal.toLocaleString('en-US', { minimumFractionDigits: 2 })})
+              </span>
             </label>
           </div>
         )}

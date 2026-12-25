@@ -1,6 +1,8 @@
 import type { AirportInfo, Trip } from '../types/travel';
+import { MEL_AIRPORT, MELBOURNE_TRIP } from './melbourneTrip';
 
 export const AIRPORTS: Record<string, AirportInfo> = {
+  MEL: MEL_AIRPORT,
   HKG: {
     code: 'HKG',
     name: 'Hong Kong International Airport',
@@ -1185,4 +1187,4 @@ export const HIROSHIMA_TRIP: Trip = {
   ],
 };
 
-export const DEFAULT_TRIPS: Trip[] = [HIROSHIMA_TRIP];
+export const DEFAULT_TRIPS: Trip[] = [HIROSHIMA_TRIP, MELBOURNE_TRIP];

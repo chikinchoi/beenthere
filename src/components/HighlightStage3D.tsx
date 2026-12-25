@@ -18,16 +18,28 @@ type LightingMode = 'day' | 'sunset' | 'night';
 
 interface HighlightStage3DProps {
   trip: Trip;
-  pageId: 'overview' | number; // 'overview' or dayNumber 1..N
+  pageId: 'overview' | number;
 }
 
-const DAY_SPOT_TITLES: Record<number, { label: string; sub: string }> = {
+const HIROSHIMA_SPOTS: Record<number, { label: string; sub: string }> = {
   1: { label: '廣島紙鶴塔 · Orizuru Tower', sub: 'Hiroshima' },
   2: { label: '下瀨美術館 · Simose Art Museum', sub: 'Otake' },
   3: { label: '貓之細道 · Senkoji & Cat Alley', sub: 'Onomichi' },
   4: { label: '宮浦港 · Seto Ferry & Red Pumpkin', sub: 'Naoshima' },
   5: { label: '南瓜碼頭 · Yellow Pumpkin & Chichu', sub: 'Naoshima' },
   6: { label: 'HIJ → HKG · Flight Home', sub: 'HK Express' },
+};
+
+const MELBOURNE_SPOTS: Record<number, { label: string; sub: string }> = {
+  1: { label: 'CX163 · Touchdown Melbourne', sub: 'HKG → MEL' },
+  2: { label: 'State Library & Lune Croissant', sub: 'Melbourne CBD' },
+  3: { label: 'Split Point Lighthouse', sub: 'Great Ocean Road' },
+  4: { label: 'Californian Redwoods & Koala', sub: 'Otways' },
+  5: { label: 'The Twelve Apostles', sub: 'Port Campbell' },
+  6: { label: 'Otway Fly Treetop Zipline', sub: 'Weeaproinah' },
+  7: { label: 'Puffing Billy & Little Penguins', sub: 'Phillip Island' },
+  8: { label: 'Melbourne W-Class Tram & Coffee', sub: 'Fitzroy' },
+  9: { label: 'CX104 · Flight Home', sub: 'MEL → HKG' },
 };
 
 const LIGHTS: Record<
@@ -46,16 +58,18 @@ export function HighlightStage3D({ trip, pageId }: HighlightStage3DProps) {
   lightingRef.current = lighting;
   const resetRef = useRef(0);
 
+  const theme = trip.theme3d ?? (trip.hasSetoDiorama ? 'hiroshima' : undefined);
+
   useEffect(() => {
     setLighting(pageId === 'overview' ? 'night' : 'sunset');
-  }, [pageId]);
+  }, [pageId, trip.id]);
 
   useEffect(() => {
     const container = mountRef.current;
     if (!container) return;
 
     const width = container.clientWidth || 640;
-    const height = container.clientHeight || 340;
+    const height = container.clientHeight || 330;
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 120);
@@ -84,11 +98,11 @@ export function HighlightStage3D({ trip, pageId }: HighlightStage3DProps) {
     const orbit = {
       az: 0.55,
       pol: 1.06,
-      r: pageId === 'overview' ? 5.9 : 5.6,
+      r: pageId === 'overview' ? 5.9 : 5.8,
       target: new THREE.Vector3(0, 0.65, 0),
       gAz: 0.55,
       gPol: 1.06,
-      gR: pageId === 'overview' ? 5.9 : 5.6,
+      gR: pageId === 'overview' ? 5.9 : 5.8,
       dragging: false,
       lx: 0,
       ly: 0,
@@ -96,7 +110,6 @@ export function HighlightStage3D({ trip, pageId }: HighlightStage3DProps) {
       lastReset: resetRef.current,
     };
 
-    // Helper circular diorama pedestal
     const addPedestal = (topColor = '#79A676', rimColor = '#24344D', waterRing = false) => {
       const base = new THREE.Mesh(
         new THREE.CylinderGeometry(2.35, 2.48, 0.34, 40),
@@ -120,10 +133,57 @@ export function HighlightStage3D({ trip, pageId }: HighlightStage3DProps) {
       return top;
     };
 
+    const buildCloudFlightScene = (tailHex: string) => {
+      const plane = createAirplaneModel(tailHex);
+      plane.group.scale.setScalar(1.55);
+      plane.group.rotation.y = 0.45;
+      plane.group.rotation.x = -0.14;
+      scene.add(plane.group);
+
+      const clouds: THREE.Group[] = [];
+      const cMat = new THREE.MeshStandardMaterial({
+        color: '#FFFDF8',
+        roughness: 0.95,
+        transparent: true,
+        opacity: 0.88,
+      });
+      for (let i = 0; i < 6; i++) {
+        const g = new THREE.Group();
+        for (let j = 0; j < 3; j++) {
+          const s = new THREE.Mesh(new THREE.SphereGeometry(0.38 + (j === 1 ? 0.16 : 0), 10, 8), cMat);
+          s.position.set((j - 1) * 0.38, j === 1 ? 0.1 : 0, 0);
+          g.add(s);
+        }
+        g.position.set(-2.2 + i * 0.95, -0.95 - (i % 2) * 0.25, -2.5 + i * 1.0);
+        scene.add(g);
+        clouds.push(g);
+      }
+
+      orbit.target.set(0, 0.1, 0);
+      orbit.r = 5.4;
+      orbit.gR = 5.4;
+
+      return (t: number, dt: number) => {
+        plane.group.position.y = 0.22 + Math.sin(t * 2.1) * 0.12;
+        plane.group.rotation.z = Math.sin(t * 1.4) * 0.08;
+        const blink = Math.sin(t * 7) > 0;
+        plane.navLightLeft.visible = blink;
+        plane.navLightRight.visible = blink;
+        clouds.forEach((c) => {
+          c.position.z -= dt * 1.1;
+          c.position.x -= dt * 0.55;
+          if (c.position.z < -3.6) {
+            c.position.z = 3.6;
+            c.position.x = 1.8 + (Math.random() - 0.5) * 2.4;
+          }
+        });
+      };
+    };
+
     let tick: (t: number, dt: number) => void = () => {};
 
-    if (pageId === 'overview' || !trip.hasSetoDiorama) {
-      // === OVERVIEW / CUSTOM TRIP: 3D FLIGHT GLOBE ===
+    if (pageId === 'overview' || !theme) {
+      // === OVERVIEW: 3D FLIGHT GLOBE ===
       const R = 2.05;
       const earthTex = createEarthTexture();
       disposables.push(earthTex);
@@ -153,7 +213,7 @@ export function HighlightStage3D({ trip, pageId }: HighlightStage3DProps) {
         ? latLngToVector3(leg.to.lat, leg.to.lng, R + 0.02)
         : latLngToVector3(34.4361, 132.9194, R + 0.02);
 
-      const lift = Math.min(1.05, Math.max(0.4, fromV.distanceTo(toV) * 0.44));
+      const lift = Math.min(1.25, Math.max(0.42, fromV.distanceTo(toV) * 0.44));
       const midV = fromV.clone().add(toV).multiplyScalar(0.5).normalize().multiplyScalar(R + lift);
       const curve = new THREE.QuadraticBezierCurve3(fromV, midV, toV);
 
@@ -178,7 +238,7 @@ export function HighlightStage3D({ trip, pageId }: HighlightStage3DProps) {
         scene.add(dot);
       }
 
-      const jet = createAirplaneModel('#7B3FE4');
+      const jet = createAirplaneModel(theme === 'melbourne' ? '#006564' : '#7B3FE4');
       jet.group.scale.setScalar(0.32);
       scene.add(jet.group);
 
@@ -187,316 +247,606 @@ export function HighlightStage3D({ trip, pageId }: HighlightStage3DProps) {
       orbit.pol = Math.acos(THREE.MathUtils.clamp(focusDir.y, -0.95, 0.95));
       orbit.gAz = orbit.az;
       orbit.gPol = orbit.pol;
+      orbit.r = fromV.distanceTo(toV) > 2.2 ? 6.7 : 5.9;
+      orbit.gR = orbit.r;
       orbit.target.set(0, 0, 0);
 
       tick = (t) => {
         scene.background = new THREE.Color('#0E1B2E');
-        const u = (t * 0.22) % 1;
+        const u = (t * 0.2) % 1;
         const p = curve.getPointAt(u);
         const nxt = curve.getPointAt(Math.min(0.999, u + 0.02));
         jet.group.position.copy(p);
         jet.group.up.copy(p.clone().normalize());
         jet.group.lookAt(nxt);
       };
-    } else if (pageId === 1) {
-      // === DAY 1 HIGHLIGHT: HIROSHIMA ORIZURU TOWER + FLAPPING PAPER CRANE + PLANE ===
-      addPedestal('#7EA478', '#22324A');
-
-      // Stylized Orizuru Glass & Cedar Tower
-      const towerBase = new THREE.Mesh(
-        new THREE.BoxGeometry(1.15, 1.85, 1.15),
-        new THREE.MeshStandardMaterial({ color: '#EDF2F7', roughness: 0.28, metalness: 0.12 }),
-      );
-      towerBase.position.set(0, 1.0, 0);
-      towerBase.castShadow = true;
-      scene.add(towerBase);
-
-      // Cedar slatted rooftop observation deck
-      const woodMat = new THREE.MeshStandardMaterial({ color: '#C68B59', roughness: 0.65 });
-      const deck = new THREE.Mesh(new THREE.BoxGeometry(1.32, 0.16, 1.32), woodMat);
-      deck.position.set(0, 1.98, 0);
-      deck.castShadow = true;
-      scene.add(deck);
-
-      // Glass wall of cranes accent
-      const craneWall = new THREE.Mesh(
-        new THREE.BoxGeometry(0.14, 1.45, 0.85),
-        new THREE.MeshStandardMaterial({
-          color: '#F4A261',
-          emissive: '#E76F51',
-          emissiveIntensity: 0.2,
-          roughness: 0.3,
-        }),
-      );
-      craneWall.position.set(0.56, 1.0, 0);
-      scene.add(craneWall);
-
-      // Giant Golden Origami Crane soaring above the roof!
-      const crane = createOrizuruModel();
-      crane.group.scale.setScalar(1.45);
-      crane.group.position.set(0, 2.42, 0);
-      scene.add(crane.group);
-
-      // Mini circling HK Express Plane
-      const plane = createAirplaneModel('#7B3FE4');
-      plane.group.scale.setScalar(0.5);
-      scene.add(plane.group);
-
-      orbit.target.set(0, 1.32, 0);
-      orbit.r = 7.1;
-      orbit.gR = 7.1;
-
-      tick = (t) => {
-        crane.group.position.y = 2.42 + Math.sin(t * 2.4) * 0.1;
-        crane.group.rotation.y = t * 0.45;
-        const flap = Math.sin(t * 4.2) * 0.45;
-        crane.leftWing.rotation.z = -flap;
-        crane.rightWing.rotation.z = flap;
-
-        const a = t * 0.65;
-        plane.group.position.set(Math.cos(a) * 1.95, 2.35 + Math.sin(t * 1.6) * 0.12, Math.sin(a) * 1.95);
-        plane.group.lookAt(
-          Math.cos(a + 0.1) * 1.95,
-          2.35 + Math.sin(t * 1.6) * 0.12,
-          Math.sin(a + 0.1) * 1.95,
+    } else if (theme === 'hiroshima') {
+      // =====================================================
+      // HIROSHIMA · ONOMICHI · NAOSHIMA 3D DAY HIGHLIGHTS
+      // =====================================================
+      if (pageId === 1) {
+        addPedestal('#7EA478', '#22324A');
+        const towerBase = new THREE.Mesh(
+          new THREE.BoxGeometry(1.15, 1.85, 1.15),
+          new THREE.MeshStandardMaterial({ color: '#EDF2F7', roughness: 0.28, metalness: 0.12 }),
         );
-      };
-    } else if (pageId === 2) {
-      // === DAY 2 HIGHLIGHT: SIMOSE ART MUSEUM COLORED FLOATING CUBES + NISSAN KICKS ===
-      addPedestal('#2C879E', '#22324A', true);
+        towerBase.position.set(0, 1.0, 0);
+        towerBase.castShadow = true;
+        scene.add(towerBase);
 
-      // Mirror reflection basin
-      const basin = new THREE.Mesh(
-        new THREE.BoxGeometry(3.15, 0.1, 1.75),
-        new THREE.MeshStandardMaterial({ color: '#63CADB', roughness: 0.08, metalness: 0.45 }),
-      );
-      basin.position.set(0, 0.12, -0.15);
-      basin.receiveShadow = true;
-      scene.add(basin);
-
-      // Iconic Shigeru Ban Movable Colored Glass Galleries!
-      const palette = ['#E63946', '#F4A261', '#2A9D8F', '#E9C46A', '#3B82F6', '#D95D39', '#8AB17D', '#E76F51'];
-      const cubes: THREE.Mesh[] = [];
-      palette.forEach((hex, i) => {
-        const col = i % 4;
-        const row = Math.floor(i / 4);
-        const cube = new THREE.Mesh(
-          new THREE.BoxGeometry(0.52, 0.52, 0.52),
-          new THREE.MeshStandardMaterial({ color: hex, roughness: 0.18, metalness: 0.12 }),
+        const deck = new THREE.Mesh(
+          new THREE.BoxGeometry(1.32, 0.16, 1.32),
+          new THREE.MeshStandardMaterial({ color: '#C68B59', roughness: 0.65 }),
         );
-        cube.position.set(-1.02 + col * 0.68, 0.46, -0.52 + row * 0.72);
-        cube.castShadow = true;
-        scene.add(cube);
-        cubes.push(cube);
-      });
+        deck.position.set(0, 1.98, 0);
+        scene.add(deck);
 
-      // Road strip + Nissan Kicks e-POWER driving past!
-      const road = new THREE.Mesh(
-        new THREE.BoxGeometry(3.4, 0.08, 0.62),
-        new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.9 }),
-      );
-      road.position.set(0, 0.12, 1.25);
-      scene.add(road);
+        const craneWall = new THREE.Mesh(
+          new THREE.BoxGeometry(0.14, 1.45, 0.85),
+          new THREE.MeshStandardMaterial({ color: '#F4A261', emissive: '#E76F51', emissiveIntensity: 0.2 }),
+        );
+        craneWall.position.set(0.56, 1.0, 0);
+        scene.add(craneWall);
 
-      const car = createCarModel('#D95D39');
-      car.group.scale.setScalar(1.05);
-      car.group.rotation.y = Math.PI / 2;
-      car.group.position.set(0, 0.16, 1.25);
-      scene.add(car.group);
+        const crane = createOrizuruModel();
+        crane.group.scale.setScalar(1.45);
+        crane.group.position.set(0, 2.42, 0);
+        scene.add(crane.group);
 
-      orbit.target.set(0, 0.5, 0.1);
+        const plane = createAirplaneModel('#7B3FE4');
+        plane.group.scale.setScalar(0.5);
+        scene.add(plane.group);
 
-      tick = (t, dt) => {
-        cubes.forEach((c, idx) => {
-          c.position.y = 0.46 + Math.sin(t * 1.8 + idx * 0.7) * 0.045;
+        orbit.target.set(0, 1.32, 0);
+        orbit.r = 7.1;
+        orbit.gR = 7.1;
+
+        tick = (t) => {
+          crane.group.position.y = 2.42 + Math.sin(t * 2.4) * 0.1;
+          crane.group.rotation.y = t * 0.45;
+          const flap = Math.sin(t * 4.2) * 0.45;
+          crane.leftWing.rotation.z = -flap;
+          crane.rightWing.rotation.z = flap;
+          const a = t * 0.65;
+          plane.group.position.set(Math.cos(a) * 1.95, 2.35 + Math.sin(t * 1.6) * 0.12, Math.sin(a) * 1.95);
+          plane.group.lookAt(Math.cos(a + 0.1) * 1.95, 2.35 + Math.sin(t * 1.6) * 0.12, Math.sin(a + 0.1) * 1.95);
+        };
+      } else if (pageId === 2) {
+        addPedestal('#2C879E', '#22324A', true);
+        const basin = new THREE.Mesh(
+          new THREE.BoxGeometry(3.15, 0.1, 1.75),
+          new THREE.MeshStandardMaterial({ color: '#63CADB', roughness: 0.08, metalness: 0.45 }),
+        );
+        basin.position.set(0, 0.12, -0.15);
+        scene.add(basin);
+
+        const palette = ['#E63946', '#F4A261', '#2A9D8F', '#E9C46A', '#3B82F6', '#D95D39', '#8AB17D', '#E76F51'];
+        const cubes: THREE.Mesh[] = [];
+        palette.forEach((hex, i) => {
+          const cube = new THREE.Mesh(
+            new THREE.BoxGeometry(0.52, 0.52, 0.52),
+            new THREE.MeshStandardMaterial({ color: hex, roughness: 0.18, metalness: 0.12 }),
+          );
+          cube.position.set(-1.02 + (i % 4) * 0.68, 0.46, -0.52 + Math.floor(i / 4) * 0.72);
+          cube.castShadow = true;
+          scene.add(cube);
+          cubes.push(cube);
         });
-        car.group.position.x = Math.sin(t * 0.65) * 1.15;
-        car.group.rotation.y = Math.cos(t * 0.65) >= 0 ? Math.PI / 2 : -Math.PI / 2;
-        car.wheels.forEach((w) => {
-          w.rotation.x += dt * 7;
-        });
-      };
-    } else if (pageId === 3) {
-      // === DAY 3 HIGHLIGHT: ONOMICHI SENKOJI ROPEWAY + CUTE SITTING CALICO CAT ===
-      addPedestal('#7DA06F', '#22324A');
 
-      // Hillside cone + terraced slope
-      const hill = new THREE.Mesh(
-        new THREE.ConeGeometry(1.75, 1.9, 9),
-        new THREE.MeshStandardMaterial({ color: '#588259', roughness: 0.88, flatShading: true }),
-      );
-      hill.position.set(-0.35, 1.0, -0.35);
-      hill.castShadow = true;
-      scene.add(hill);
+        const road = new THREE.Mesh(
+          new THREE.BoxGeometry(3.4, 0.08, 0.62),
+          new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.9 }),
+        );
+        road.position.set(0, 0.12, 1.25);
+        scene.add(road);
 
-      // Cute Onomichi townhouses along foot of hill
-      const houseColors = ['#FAF3E0', '#EEDAC0', '#E2BA8A'];
-      for (let i = 0; i < 3; i++) {
-        const h = new THREE.Mesh(
-          new THREE.BoxGeometry(0.42, 0.36, 0.38),
-          new THREE.MeshStandardMaterial({ color: houseColors[i], roughness: 0.7 }),
+        const car = createCarModel('#D95D39');
+        car.group.scale.setScalar(1.05);
+        car.group.position.set(0, 0.16, 1.25);
+        scene.add(car.group);
+
+        orbit.target.set(0, 0.5, 0.1);
+        tick = (t, dt) => {
+          cubes.forEach((c, idx) => {
+            c.position.y = 0.46 + Math.sin(t * 1.8 + idx * 0.7) * 0.045;
+          });
+          car.group.position.x = Math.sin(t * 0.65) * 1.15;
+          car.group.rotation.y = Math.cos(t * 0.65) >= 0 ? Math.PI / 2 : -Math.PI / 2;
+          car.wheels.forEach((w) => {
+            w.rotation.x += dt * 7;
+          });
+        };
+      } else if (pageId === 3) {
+        addPedestal('#7DA06F', '#22324A');
+        const hill = new THREE.Mesh(
+          new THREE.ConeGeometry(1.75, 1.9, 9),
+          new THREE.MeshStandardMaterial({ color: '#588259', roughness: 0.88, flatShading: true }),
         );
-        h.position.set(-1.05 + i * 0.62, 0.26, 1.05);
-        const r = new THREE.Mesh(
-          new THREE.ConeGeometry(0.34, 0.24, 4),
-          new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.8 }),
+        hill.position.set(-0.35, 1.0, -0.35);
+        scene.add(hill);
+
+        const pA = new THREE.Vector3(1.25, 0.45, 0.95);
+        const pB = new THREE.Vector3(-0.35, 2.02, -0.35);
+        const ropeGeo = new THREE.BufferGeometry().setFromPoints([pA, pB]);
+        scene.add(new THREE.Line(ropeGeo, new THREE.LineBasicMaterial({ color: '#1E293B' })));
+        disposables.push(ropeGeo);
+
+        const cabin = new THREE.Mesh(
+          new THREE.BoxGeometry(0.32, 0.26, 0.42),
+          new THREE.MeshStandardMaterial({ color: '#D95D39', roughness: 0.32 }),
         );
-        r.rotation.y = Math.PI / 4;
-        r.position.set(h.position.x, 0.55, h.position.z);
-        scene.add(h, r);
+        scene.add(cabin);
+
+        const cat = createCatModel();
+        cat.group.scale.setScalar(2.25);
+        cat.group.position.set(0.95, 0.08, 0.35);
+        cat.group.rotation.y = -0.5;
+        scene.add(cat.group);
+
+        orbit.target.set(0.1, 0.85, 0.1);
+        tick = (t) => {
+          cabin.position.lerpVectors(pA, pB, (Math.sin(t * 0.85) + 1) * 0.5);
+          cabin.position.y -= 0.16;
+          cat.tail.rotation.z = Math.sin(t * 3.6) * 0.38;
+        };
+      } else if (pageId === 4) {
+        addPedestal('#2C879E', '#22324A', true);
+        const pier = new THREE.Mesh(
+          new THREE.BoxGeometry(1.75, 0.22, 2.1),
+          new THREE.MeshStandardMaterial({ color: '#E5DDD0', roughness: 0.85 }),
+        );
+        pier.position.set(0.85, 0.18, 0);
+        scene.add(pier);
+
+        const redPumpkin = createPumpkinModel(false);
+        redPumpkin.scale.setScalar(1.9);
+        redPumpkin.position.set(0.88, 0.28, -0.35);
+        scene.add(redPumpkin);
+
+        const bike = createBicycleModel();
+        bike.group.scale.setScalar(1.65);
+        bike.group.position.set(0.85, 0.28, 0.65);
+        bike.group.rotation.y = -0.8;
+        scene.add(bike.group);
+
+        const ferry = createFerryModel();
+        ferry.group.scale.setScalar(1.45);
+        ferry.group.position.set(-0.95, 0.1, 0);
+        scene.add(ferry.group);
+
+        orbit.target.set(0.1, 0.65, 0);
+        tick = (t) => {
+          ferry.group.position.z = Math.sin(t * 0.7) * 0.72;
+          ferry.group.position.y = 0.1 + Math.sin(t * 2.8) * 0.04;
+          ferry.puffs.forEach((p, idx) => {
+            const cyc = (t * 0.85 + idx * 0.25) % 1;
+            p.position.y = 0.55 + cyc * 0.52;
+            p.position.z = -0.2 - cyc * 0.3;
+            p.scale.setScalar(0.65 + cyc * 1.15);
+            (p.material as THREE.MeshStandardMaterial).opacity = (1 - cyc) * 0.72;
+          });
+        };
+      } else if (pageId === 5) {
+        addPedestal('#2C879E', '#22324A', true);
+        const jetty = new THREE.Mesh(
+          new THREE.BoxGeometry(0.95, 0.22, 2.75),
+          new THREE.MeshStandardMaterial({ color: '#CBD5E1', roughness: 0.82 }),
+        );
+        jetty.position.set(0, 0.18, 0.25);
+        scene.add(jetty);
+
+        const yellowPumpkin = createPumpkinModel(true);
+        yellowPumpkin.scale.setScalar(2.65);
+        yellowPumpkin.position.set(0, 0.28, 0.95);
+        scene.add(yellowPumpkin);
+
+        const chichu = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.88, 0.92, 0.36, 3),
+          new THREE.MeshStandardMaterial({ color: '#94A3B8', roughness: 0.62 }),
+        );
+        chichu.position.set(0, 0.36, -0.95);
+        scene.add(chichu);
+
+        orbit.target.set(0, 0.72, 0.25);
+        tick = (t) => {
+          yellowPumpkin.rotation.y = Math.sin(t * 0.55) * 0.25;
+          yellowPumpkin.position.y = 0.28 + Math.sin(t * 1.8) * 0.03;
+        };
+      } else {
+        tick = buildCloudFlightScene('#7B3FE4');
       }
-
-      // Senkoji Ropeway cable & moving red cabin
-      const pA = new THREE.Vector3(1.25, 0.45, 0.95);
-      const pB = new THREE.Vector3(-0.35, 2.02, -0.35);
-      const ropeGeo = new THREE.BufferGeometry().setFromPoints([pA, pB]);
-      scene.add(new THREE.Line(ropeGeo, new THREE.LineBasicMaterial({ color: '#1E293B' })));
-      disposables.push(ropeGeo);
-
-      const cabin = new THREE.Mesh(
-        new THREE.BoxGeometry(0.32, 0.26, 0.42),
-        new THREE.MeshStandardMaterial({ color: '#D95D39', roughness: 0.32 }),
-      );
-      cabin.castShadow = true;
-      scene.add(cabin);
-
-      // Giant adorable Onomichi Cat perched in front!
-      const cat = createCatModel();
-      cat.group.scale.setScalar(2.25);
-      cat.group.position.set(0.95, 0.08, 0.35);
-      cat.group.rotation.y = -0.5;
-      scene.add(cat.group);
-
-      orbit.target.set(0.1, 0.85, 0.1);
-
-      tick = (t) => {
-        const u = (Math.sin(t * 0.85) + 1) * 0.5;
-        cabin.position.lerpVectors(pA, pB, u);
-        cabin.position.y -= 0.16;
-        cat.tail.rotation.z = Math.sin(t * 3.6) * 0.38;
-      };
-    } else if (pageId === 4) {
-      // === DAY 4 HIGHLIGHT: SETO FERRY + MIYANOURA RED PUMPKIN + e-BIKE ===
-      addPedestal('#2C879E', '#22324A', true);
-
-      // Miyanoura pier platform
-      const pier = new THREE.Mesh(
-        new THREE.BoxGeometry(1.75, 0.22, 2.1),
-        new THREE.MeshStandardMaterial({ color: '#E5DDD0', roughness: 0.85 }),
-      );
-      pier.position.set(0.85, 0.18, 0);
-      pier.receiveShadow = true;
-      scene.add(pier);
-
-      // Red Spotted Pumpkin right at Miyanoura Port!
-      const redPumpkin = createPumpkinModel(false);
-      redPumpkin.scale.setScalar(1.9);
-      redPumpkin.position.set(0.88, 0.28, -0.35);
-      scene.add(redPumpkin);
-
-      // Ougiya Rent-a-Cycle e-Bike parked on pier
-      const bike = createBicycleModel();
-      bike.group.scale.setScalar(1.65);
-      bike.group.position.set(0.85, 0.28, 0.65);
-      bike.group.rotation.y = -0.8;
-      scene.add(bike.group);
-
-      // Seto Passenger Ferry gliding into port with steam puffs!
-      const ferry = createFerryModel();
-      ferry.group.scale.setScalar(1.45);
-      ferry.group.position.set(-0.95, 0.1, 0);
-      scene.add(ferry.group);
-
-      orbit.target.set(0.1, 0.65, 0);
-
-      tick = (t) => {
-        ferry.group.position.z = Math.sin(t * 0.7) * 0.72;
-        ferry.group.position.y = 0.1 + Math.sin(t * 2.8) * 0.04;
-        ferry.group.rotation.z = Math.sin(t * 2.2) * 0.05;
-        ferry.puffs.forEach((p, idx) => {
-          const cyc = (t * 0.85 + idx * 0.25) % 1;
-          p.position.y = 0.55 + cyc * 0.52;
-          p.position.z = -0.2 - cyc * 0.3;
-          p.scale.setScalar(0.65 + cyc * 1.15);
-          (p.material as THREE.MeshStandardMaterial).opacity = (1 - cyc) * 0.72;
-        });
-        redPumpkin.rotation.y = Math.sin(t * 0.6) * 0.15;
-      };
-    } else if (pageId === 5) {
-      // === DAY 5 HIGHLIGHT: NAOSHIMA YELLOW PUMPKIN ON PIER + CHICHU TRIANGLE ===
-      addPedestal('#2C879E', '#22324A', true);
-
-      // Iconic stone jetty extending into the Seto Sea
-      const jetty = new THREE.Mesh(
-        new THREE.BoxGeometry(0.95, 0.22, 2.75),
-        new THREE.MeshStandardMaterial({ color: '#CBD5E1', roughness: 0.82 }),
-      );
-      jetty.position.set(0, 0.18, 0.25);
-      jetty.receiveShadow = true;
-      scene.add(jetty);
-
-      // Giant Hero Yellow Spotted Pumpkin!
-      const yellowPumpkin = createPumpkinModel(true);
-      yellowPumpkin.scale.setScalar(2.65);
-      yellowPumpkin.position.set(0, 0.28, 0.95);
-      scene.add(yellowPumpkin);
-
-      // Tadao Ando Chichu Concrete Geometric Courtyard behind it
-      const chichu = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.88, 0.92, 0.36, 3),
-        new THREE.MeshStandardMaterial({ color: '#94A3B8', roughness: 0.62 }),
-      );
-      chichu.position.set(0, 0.36, -0.95);
-      chichu.castShadow = true;
-      scene.add(chichu);
-
-      orbit.target.set(0, 0.72, 0.25);
-
-      tick = (t) => {
-        yellowPumpkin.rotation.y = Math.sin(t * 0.55) * 0.25;
-        yellowPumpkin.position.y = 0.28 + Math.sin(t * 1.8) * 0.03;
-      };
-    } else {
-      // === DAY 6 HIGHLIGHT: HK EXPRESS JET SOARING ABOVE CLOUDS HOME TO HKG ===
-      const plane = createAirplaneModel('#7B3FE4');
-      plane.group.scale.setScalar(1.55);
-      plane.group.rotation.y = 0.45;
-      plane.group.rotation.x = -0.14;
-      scene.add(plane.group);
-
-      const clouds: THREE.Group[] = [];
-      const cMat = new THREE.MeshStandardMaterial({ color: '#FFFDF8', roughness: 0.95, transparent: true, opacity: 0.88 });
-      for (let i = 0; i < 6; i++) {
-        const g = new THREE.Group();
-        for (let j = 0; j < 3; j++) {
-          const s = new THREE.Mesh(new THREE.SphereGeometry(0.38 + (j === 1 ? 0.16 : 0), 10, 8), cMat);
-          s.position.set((j - 1) * 0.38, j === 1 ? 0.1 : 0, 0);
-          g.add(s);
-        }
-        g.position.set(-2.2 + i * 0.95, -0.95 - (i % 2) * 0.25, -2.5 + i * 1.0);
-        scene.add(g);
-        clouds.push(g);
-      }
-
-      orbit.target.set(0, 0.1, 0);
-      orbit.r = 5.4;
-      orbit.gR = 5.4;
-
-      tick = (t, dt) => {
-        plane.group.position.y = 0.22 + Math.sin(t * 2.1) * 0.12;
-        plane.group.rotation.z = Math.sin(t * 1.4) * 0.08;
-        const blink = Math.sin(t * 7) > 0;
-        plane.navLightLeft.visible = blink;
-        plane.navLightRight.visible = blink;
-        clouds.forEach((c) => {
-          c.position.z -= dt * 1.1;
-          c.position.x -= dt * 0.55;
-          if (c.position.z < -3.6) {
-            c.position.z = 3.6;
-            c.position.x = 1.8 + (Math.random() - 0.5) * 2.4;
+    } else if (theme === 'melbourne') {
+      // =====================================================
+      // MELBOURNE · GREAT OCEAN ROAD · PHILLIP ISLAND 3D DAYS
+      // =====================================================
+      if (pageId === 1) {
+        // Day 1: Cathay Pacific Jet descending over Melbourne Runway!
+        addPedestal('#334155', '#1E293B');
+        for (let i = -3; i <= 3; i++) {
+          const dash = new THREE.Mesh(
+            new THREE.BoxGeometry(0.12, 0.03, 0.32),
+            new THREE.MeshBasicMaterial({ color: '#F8FAFC' }),
+          );
+          dash.position.set(0, 0.11, i * 0.55);
+          scene.add(dash);
+          for (const side of [-0.95, 0.95]) {
+            const light = new THREE.Mesh(
+              new THREE.SphereGeometry(0.055, 8, 8),
+              new THREE.MeshBasicMaterial({ color: '#F4C95D' }),
+            );
+            light.position.set(side, 0.14, i * 0.55);
+            scene.add(light);
           }
+        }
+        const cxPlane = createAirplaneModel('#006564');
+        cxPlane.group.scale.setScalar(1.35);
+        cxPlane.group.position.set(0, 1.25, 0);
+        cxPlane.group.rotation.x = 0.12;
+        scene.add(cxPlane.group);
+        orbit.target.set(0, 0.85, 0);
+        tick = (t) => {
+          cxPlane.group.position.y = 1.25 + Math.sin(t * 2) * 0.14;
+          cxPlane.group.rotation.z = Math.sin(t * 1.4) * 0.07;
+          const b = Math.sin(t * 7) > 0;
+          cxPlane.navLightLeft.visible = b;
+          cxPlane.navLightRight.visible = b;
+        };
+      } else if (pageId === 2) {
+        // Day 2: State Library Victoria Dome + Floating Golden Lune Croissant!
+        addPedestal('#D9CEB8', '#22324A');
+        const stoneMat = new THREE.MeshStandardMaterial({ color: '#EFEAE0', roughness: 0.55 });
+        const roofMat = new THREE.MeshStandardMaterial({ color: '#4B6B7A', roughness: 0.45, metalness: 0.2 });
+
+        const drum = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.22, 0.95, 8), stoneMat);
+        drum.position.y = 0.56;
+        drum.castShadow = true;
+        scene.add(drum);
+
+        const dome = new THREE.Mesh(
+          new THREE.SphereGeometry(1.06, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2),
+          roofMat,
+        );
+        dome.position.y = 1.02;
+        scene.add(dome);
+
+        const lantern = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.25, 8), stoneMat);
+        lantern.position.y = 2.08;
+        scene.add(lantern);
+
+        // Golden flaky Lune Croissant hovering above!
+        const croissant = new THREE.Group();
+        const pastryMat = new THREE.MeshStandardMaterial({ color: '#D9822B', roughness: 0.45 });
+        for (let i = -2; i <= 2; i++) {
+          const r = 0.28 - Math.abs(i) * 0.05;
+          const seg = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), pastryMat);
+          const ang = i * 0.42;
+          seg.position.set(Math.sin(ang) * 0.72, 0, Math.cos(ang) * 0.35 - 0.3);
+          seg.scale.set(1.1, 0.85, 1.2);
+          croissant.add(seg);
+        }
+        croissant.position.set(0, 2.55, 0.2);
+        croissant.rotation.x = 0.35;
+        scene.add(croissant);
+
+        orbit.target.set(0, 1.25, 0);
+        orbit.r = 6.9;
+        orbit.gR = 6.9;
+        tick = (t) => {
+          croissant.rotation.y = t * 0.85;
+          croissant.position.y = 2.52 + Math.sin(t * 2.2) * 0.1;
+        };
+      } else if (pageId === 3) {
+        // Day 3: Split Point Lighthouse + Rotating Beam + Great Ocean Road SUV!
+        addPedestal('#2C879E', '#22324A', true);
+        const cliff = new THREE.Mesh(
+          new THREE.CylinderGeometry(1.35, 1.65, 0.72, 10),
+          new THREE.MeshStandardMaterial({ color: '#879E69', roughness: 0.88, flatShading: true }),
+        );
+        cliff.position.set(-0.25, 0.42, -0.2);
+        scene.add(cliff);
+
+        const tower = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.26, 0.4, 1.65, 16),
+          new THREE.MeshStandardMaterial({ color: '#FAF8F5', roughness: 0.35 }),
+        );
+        tower.position.set(-0.25, 1.56, -0.2);
+        tower.castShadow = true;
+        scene.add(tower);
+
+        const cap = new THREE.Mesh(
+          new THREE.ConeGeometry(0.32, 0.42, 16),
+          new THREE.MeshStandardMaterial({ color: '#D63230', roughness: 0.35 }),
+        );
+        cap.position.set(-0.25, 2.66, -0.2);
+        scene.add(cap);
+
+        // Rotating Lighthouse Beam
+        const beamGroup = new THREE.Group();
+        beamGroup.position.set(-0.25, 2.4, -0.2);
+        const beamMat = new THREE.MeshBasicMaterial({
+          color: '#FFF3B0',
+          transparent: true,
+          opacity: 0.36,
+          side: THREE.DoubleSide,
         });
-      };
+        const beam = new THREE.Mesh(new THREE.ConeGeometry(0.42, 2.3, 14, 1, true), beamMat);
+        beam.rotation.z = Math.PI / 2;
+        beam.position.x = 1.15;
+        beamGroup.add(beam);
+        scene.add(beamGroup);
+
+        const suv = createCarModel('#1E3A5F');
+        suv.group.scale.setScalar(0.95);
+        suv.group.position.set(0.65, 0.78, 0.52);
+        suv.group.rotation.y = -0.6;
+        scene.add(suv.group);
+
+        orbit.target.set(0, 1.2, 0);
+        orbit.r = 6.9;
+        orbit.gR = 6.9;
+        tick = (t) => {
+          beamGroup.rotation.y = t * 1.4;
+        };
+      } else if (pageId === 4) {
+        // Day 4: Californian Redwoods + Cute Koala Hugging Trunk!
+        addPedestal('#5B7A4A', '#22324A');
+        const barkMat = new THREE.MeshStandardMaterial({ color: '#7F3F28', roughness: 0.92 });
+        const leafMat = new THREE.MeshStandardMaterial({ color: '#2F5D3A', roughness: 0.85, flatShading: true });
+
+        const trees: [number, number, number, number][] = [
+          [0, 0, 0.28, 2.6],
+          [-1.0, -0.65, 0.2, 2.2],
+          [1.05, -0.55, 0.22, 2.35],
+          [-0.8, 0.8, 0.18, 1.9],
+        ];
+        for (const [tx, tz, rad, h] of trees) {
+          const trunk = new THREE.Mesh(new THREE.CylinderGeometry(rad * 0.75, rad, h, 10), barkMat);
+          trunk.position.set(tx, h / 2 + 0.08, tz);
+          trunk.castShadow = true;
+          scene.add(trunk);
+          for (let k = 0; k < 2; k++) {
+            const crown = new THREE.Mesh(new THREE.ConeGeometry(rad * 3.1 - k * 0.14, 0.9, 8), leafMat);
+            crown.position.set(tx, h + 0.1 + k * 0.42, tz);
+            scene.add(crown);
+          }
+        }
+
+        // Adorable 3D Koala clinging to central redwood!
+        const koala = new THREE.Group();
+        const furMat = new THREE.MeshStandardMaterial({ color: '#94A3B8', roughness: 0.85 });
+        const earInner = new THREE.MeshStandardMaterial({ color: '#F1F5F9', roughness: 0.9 });
+        const noseMat = new THREE.MeshStandardMaterial({ color: '#1E293B', roughness: 0.4 });
+        const kBody = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 12), furMat);
+        kBody.scale.set(0.9, 1.15, 0.9);
+        const kHead = new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 12), furMat);
+        kHead.position.set(0, 0.34, 0.05);
+        for (const ex of [-0.18, 0.18]) {
+          const ear = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), furMat);
+          ear.position.set(ex, 0.42, 0.02);
+          const fluff = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 8), earInner);
+          fluff.position.set(ex, 0.42, 0.08);
+          koala.add(ear, fluff);
+        }
+        const nose = new THREE.Mesh(new THREE.CapsuleGeometry(0.04, 0.06, 6, 8), noseMat);
+        nose.position.set(0, 0.33, 0.24);
+        koala.add(kBody, kHead, nose);
+        koala.position.set(0, 1.12, 0.36);
+        scene.add(koala);
+
+        orbit.target.set(0, 1.25, 0);
+        orbit.r = 6.9;
+        orbit.gR = 6.9;
+        tick = (t) => {
+          koala.rotation.z = Math.sin(t * 1.8) * 0.08;
+        };
+      } else if (pageId === 5) {
+        // Day 5: The Twelve Apostles Golden Limestone Sea Stacks!
+        addPedestal('#216B8A', '#1B2D44', true);
+        const rockMat = new THREE.MeshStandardMaterial({ color: '#D4A36A', roughness: 0.88, flatShading: true });
+        const foamMat = new THREE.MeshBasicMaterial({ color: '#F0F9FF', transparent: true, opacity: 0.65 });
+
+        const stacks: [number, number, number, number][] = [
+          [-1.15, -0.35, 0.42, 1.65],
+          [-0.25, 0.25, 0.5, 2.05],
+          [0.75, -0.2, 0.38, 1.55],
+          [1.35, 0.55, 0.3, 1.1],
+          [-0.85, 0.85, 0.32, 0.95],
+        ];
+        const rings: THREE.Mesh[] = [];
+        for (const [sx, sz, r, h] of stacks) {
+          const stack = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.68, r, h, 7), rockMat);
+          stack.position.set(sx, h / 2 + 0.05, sz);
+          stack.castShadow = true;
+          scene.add(stack);
+
+          const foam = new THREE.Mesh(new THREE.RingGeometry(r * 1.02, r * 1.28, 18), foamMat.clone());
+          foam.rotation.x = -Math.PI / 2;
+          foam.position.set(sx, 0.11, sz);
+          scene.add(foam);
+          rings.push(foam);
+        }
+
+        orbit.target.set(0, 0.85, 0.1);
+        orbit.r = 6.4;
+        orbit.gR = 6.4;
+        tick = (t) => {
+          rings.forEach((rg, i) => {
+            const s = 1 + ((t * 0.6 + i * 0.2) % 1) * 0.32;
+            rg.scale.setScalar(s);
+            (rg.material as THREE.MeshBasicMaterial).opacity = (1 - ((t * 0.6 + i * 0.2) % 1)) * 0.65;
+          });
+        };
+      } else if (pageId === 6) {
+        // Day 6: Otway Fly Treetop Zipline Canopy!
+        addPedestal('#3D6B44', '#22324A');
+        const woodMat = new THREE.MeshStandardMaterial({ color: '#8C5A3C', roughness: 0.8 });
+        const leafMat = new THREE.MeshStandardMaterial({ color: '#2F6F4E', roughness: 0.85, flatShading: true });
+
+        const p1 = new THREE.Vector3(-1.25, 1.85, -0.2);
+        const p2 = new THREE.Vector3(1.25, 1.25, 0.25);
+
+        for (const pos of [p1, p2]) {
+          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, pos.y, 8), woodMat);
+          post.position.set(pos.x, pos.y / 2 + 0.08, pos.z);
+          scene.add(post);
+          const plat = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.1, 8), woodMat);
+          plat.position.set(pos.x, pos.y + 0.08, pos.z);
+          scene.add(plat);
+          const bush = new THREE.Mesh(new THREE.DodecahedronGeometry(0.48, 0), leafMat);
+          bush.position.set(pos.x * 1.15, pos.y - 0.55, pos.z - 0.35);
+          scene.add(bush);
+        }
+
+        const lineGeo = new THREE.BufferGeometry().setFromPoints([
+          p1.clone().add(new THREE.Vector3(0, 0.52, 0)),
+          p2.clone().add(new THREE.Vector3(0, 0.52, 0)),
+        ]);
+        scene.add(new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: '#1E293B' })));
+        disposables.push(lineGeo);
+
+        const rider = new THREE.Group();
+        const pulley = new THREE.Mesh(
+          new THREE.BoxGeometry(0.18, 0.1, 0.12),
+          new THREE.MeshStandardMaterial({ color: '#F4C95D', metalness: 0.5 }),
+        );
+        const body = new THREE.Mesh(
+          new THREE.CapsuleGeometry(0.09, 0.22, 6, 8),
+          new THREE.MeshStandardMaterial({ color: '#D95D39' }),
+        );
+        body.position.y = -0.24;
+        rider.add(pulley, body);
+        scene.add(rider);
+
+        orbit.target.set(0, 1.15, 0);
+        orbit.r = 6.3;
+        orbit.gR = 6.3;
+        tick = (t) => {
+          const u = (Math.sin(t * 1.1) + 1) * 0.5;
+          rider.position.lerpVectors(
+            p1.clone().add(new THREE.Vector3(0, 0.52, 0)),
+            p2.clone().add(new THREE.Vector3(0, 0.52, 0)),
+            u,
+          );
+          rider.rotation.z = Math.sin(t * 3) * 0.12;
+        };
+      } else if (pageId === 7) {
+        // Day 7: Puffing Billy Steam Train + Waddling Phillip Island Little Penguins!
+        addPedestal('#E8D8B5', '#22324A');
+
+        // Puffing Billy Black & Red Steam Locomotive
+        const train = new THREE.Group();
+        const blackMat = new THREE.MeshStandardMaterial({ color: '#1E293B', roughness: 0.4, metalness: 0.35 });
+        const redMat = new THREE.MeshStandardMaterial({ color: '#C83E37', roughness: 0.35 });
+        const goldMat = new THREE.MeshStandardMaterial({ color: '#EAB308', roughness: 0.3, metalness: 0.7 });
+
+        const boiler = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.95, 16), blackMat);
+        boiler.rotation.z = Math.PI / 2;
+        boiler.position.set(0.15, 0.42, -0.55);
+        const cab = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.56, 0.52), redMat);
+        cab.position.set(-0.48, 0.5, -0.55);
+        const stack = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.06, 0.34, 10), blackMat);
+        stack.position.set(0.46, 0.74, -0.55);
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 10), goldMat);
+        dome.position.set(0.1, 0.66, -0.55);
+        train.add(boiler, cab, stack, dome);
+        scene.add(train);
+
+        const puffs: THREE.Mesh[] = [];
+        for (let i = 0; i < 4; i++) {
+          const pf = new THREE.Mesh(
+            new THREE.SphereGeometry(0.09, 8, 8),
+            new THREE.MeshStandardMaterial({ color: '#FFFFFF', transparent: true, opacity: 0.8 }),
+          );
+          scene.add(pf);
+          puffs.push(pf);
+        }
+
+        // 3 Cute Waddling Little Penguins in front!
+        const penguins: THREE.Group[] = [];
+        const pNavy = new THREE.MeshStandardMaterial({ color: '#1E3A5F', roughness: 0.45 });
+        const pWhite = new THREE.MeshStandardMaterial({ color: '#FFFFFF', roughness: 0.6 });
+        const pOrange = new THREE.MeshStandardMaterial({ color: '#F97316', roughness: 0.5 });
+
+        for (let i = 0; i < 3; i++) {
+          const pg = new THREE.Group();
+          const pBody = new THREE.Mesh(new THREE.CapsuleGeometry(0.13, 0.22, 6, 10), pNavy);
+          pBody.position.y = 0.24;
+          const belly = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), pWhite);
+          belly.scale.set(0.85, 1.2, 0.6);
+          belly.position.set(0, 0.22, 0.08);
+          const beak = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.1, 6), pOrange);
+          beak.rotation.x = Math.PI / 2;
+          beak.position.set(0, 0.36, 0.16);
+          pg.add(pBody, belly, beak);
+          pg.position.set(-0.65 + i * 0.65, 0.09, 0.78 + (i === 1 ? 0.18 : 0));
+          scene.add(pg);
+          penguins.push(pg);
+        }
+
+        orbit.target.set(0, 0.55, 0.1);
+        tick = (t) => {
+          train.position.x = Math.sin(t * 0.85) * 0.65;
+          puffs.forEach((pf, idx) => {
+            const c = (t * 0.9 + idx * 0.25) % 1;
+            pf.position.set(train.position.x + 0.46 - c * 0.4, 0.95 + c * 0.65, -0.55);
+            pf.scale.setScalar(0.7 + c * 1.3);
+            (pf.material as THREE.MeshStandardMaterial).opacity = (1 - c) * 0.78;
+          });
+          penguins.forEach((pg, idx) => {
+            pg.rotation.z = Math.sin(t * 5.2 + idx * 1.4) * 0.16;
+            pg.position.y = 0.09 + Math.abs(Math.sin(t * 5.2 + idx * 1.4)) * 0.04;
+          });
+        };
+      } else if (pageId === 8) {
+        // Day 8: Melbourne Heritage Green & Gold W-Class Tram + Coffee Cup!
+        addPedestal('#CBD5E1', '#22324A');
+        const greenMat = new THREE.MeshStandardMaterial({ color: '#1B5E3A', roughness: 0.32 });
+        const creamMat = new THREE.MeshStandardMaterial({ color: '#F6E7C1', roughness: 0.35 });
+        const goldMat = new THREE.MeshStandardMaterial({ color: '#D4A017', roughness: 0.3, metalness: 0.4 });
+        const winMat = new THREE.MeshStandardMaterial({ color: '#1E293B', roughness: 0.15, metalness: 0.7 });
+
+        const tram = new THREE.Group();
+        const lower = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.42, 0.74), greenMat);
+        lower.position.y = 0.38;
+        lower.castShadow = true;
+        const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.08, 0.07, 0.76), goldMat);
+        stripe.position.y = 0.56;
+        const upper = new THREE.Mesh(new THREE.BoxGeometry(2.02, 0.38, 0.72), creamMat);
+        upper.position.y = 0.78;
+        const wins = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.22, 0.75), winMat);
+        wins.position.y = 0.78;
+        const roof = new THREE.Mesh(new THREE.BoxGeometry(2.12, 0.1, 0.78), greenMat);
+        roof.position.y = 1.02;
+        const pantograph = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.02, 6, 4), goldMat);
+        pantograph.position.y = 1.24;
+        tram.add(lower, stripe, upper, wins, roof, pantograph);
+        tram.position.set(0, 0.04, -0.22);
+        scene.add(tram);
+
+        // Giant Melbourne Flat White Coffee Cup beside it!
+        const cup = new THREE.Group();
+        const cupBody = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.28, 0.22, 0.46, 18),
+          new THREE.MeshStandardMaterial({ color: '#FAF8F5', roughness: 0.35 }),
+        );
+        cupBody.position.y = 0.32;
+        const crema = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.25, 0.25, 0.03, 16),
+          new THREE.MeshStandardMaterial({ color: '#9C6644', roughness: 0.4 }),
+        );
+        crema.position.y = 0.55;
+        cup.add(cupBody, crema);
+        cup.position.set(0.85, 0.05, 0.85);
+        scene.add(cup);
+
+        orbit.target.set(0, 0.62, 0);
+        tick = (t) => {
+          tram.position.x = Math.sin(t * 0.7) * 0.55;
+        };
+      } else {
+        // Day 9: Cathay Jet Flying Home MEL → HKG
+        tick = buildCloudFlightScene('#006564');
+      }
     }
 
     // Smooth Pointer Orbit & Zoom
@@ -520,7 +870,7 @@ export function HighlightStage3D({ trip, pageId }: HighlightStage3DProps) {
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       orbit.userMoved = true;
-      orbit.gR = THREE.MathUtils.clamp(orbit.gR + e.deltaY * 0.006, 3.6, 9.5);
+      orbit.gR = THREE.MathUtils.clamp(orbit.gR + e.deltaY * 0.006, 3.6, 10.0);
     };
 
     renderer.domElement.addEventListener('pointerdown', onDown);
@@ -530,7 +880,7 @@ export function HighlightStage3D({ trip, pageId }: HighlightStage3DProps) {
 
     const ro = new ResizeObserver(() => {
       const w = container.clientWidth || 640;
-      const h = container.clientHeight || 340;
+      const h = container.clientHeight || 330;
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
@@ -544,7 +894,7 @@ export function HighlightStage3D({ trip, pageId }: HighlightStage3DProps) {
       const dt = Math.min(clock.getDelta(), 0.05);
       const t = clock.getElapsedTime();
 
-      if (pageId !== 'overview' && trip.hasSetoDiorama) {
+      if (pageId !== 'overview' && theme) {
         const pal = LIGHTS[lightingRef.current];
         scene.background = new THREE.Color(pal.bg);
         sun.color.set(pal.sun);
@@ -592,8 +942,9 @@ export function HighlightStage3D({ trip, pageId }: HighlightStage3DProps) {
       disposables.forEach((d) => d.dispose());
       renderer.dispose();
     };
-  }, [pageId, trip.id, trip.hasSetoDiorama]);
+  }, [pageId, trip.id, theme]);
 
+  const spotsMap = theme === 'melbourne' ? MELBOURNE_SPOTS : HIROSHIMA_SPOTS;
   const spotInfo =
     pageId === 'overview'
       ? {
@@ -602,7 +953,7 @@ export function HighlightStage3D({ trip, pageId }: HighlightStage3DProps) {
             : trip.title,
           sub: trip.flights[0] ? `${trip.flights[0].distanceKm.toLocaleString()} km` : trip.country,
         }
-      : DAY_SPOT_TITLES[pageId] ?? {
+      : spotsMap[pageId] ?? {
           label: trip.days.find((d) => d.dayNumber === pageId)?.title ?? `Day ${pageId}`,
           sub: trip.days.find((d) => d.dayNumber === pageId)?.region ?? trip.country,
         };
