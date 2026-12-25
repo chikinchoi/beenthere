@@ -134,7 +134,7 @@ export interface Trip {
   exchangeRateHint: number; // e.g. 1 HKD = 19.5 JPY
   accentColor: string;
   hasSetoDiorama?: boolean;
-  theme3d?: 'hiroshima' | 'melbourne';
+  theme3d?: 'hiroshima' | 'melbourne' | 'hokkaido';
   summaryNote: string;
   flights: FlightLeg[];
   hotels: HotelStay[];

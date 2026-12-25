@@ -42,6 +42,16 @@ const MELBOURNE_SPOTS: Record<number, { label: string; sub: string }> = {
   9: { label: 'CX104 · Flight Home', sub: 'MEL → HKG' },
 };
 
+const HOKKAIDO_SPOTS: Record<number, { label: string; sub: string }> = {
+  1: { label: 'CX580 · Snowy Chitose Touchdown', sub: 'HKG → CTS' },
+  2: { label: '森林精靈露台 · Ningle Terrace', sub: 'Biei & Furano' },
+  3: { label: '旭川成吉思汗大黑屋 · Jingisukan', sub: 'Asahikawa' },
+  4: { label: '第74屆札幌雪祭 · Snow Castle', sub: 'Odori Park' },
+  5: { label: '羊蹄山 · Mt. Yotei & Niseko', sub: 'Niseko' },
+  6: { label: 'Annupuri · Powder Ski Day', sub: 'Niseko Ski' },
+  7: { label: 'CX583 · Flight Home', sub: 'CTS → HKG' },
+};
+
 const LIGHTS: Record<
   LightingMode,
   { bg: string; sun: string; sunI: number; amb: string; ambI: number; pos: [number, number, number] }
@@ -238,7 +248,7 @@ export function HighlightStage3D({ trip, pageId }: HighlightStage3DProps) {
         scene.add(dot);
       }
 
-      const jet = createAirplaneModel(theme === 'melbourne' ? '#006564' : '#7B3FE4');
+      const jet = createAirplaneModel(theme === 'hiroshima' ? '#7B3FE4' : '#006564');
       jet.group.scale.setScalar(0.32);
       scene.add(jet.group);
 
@@ -847,6 +857,280 @@ export function HighlightStage3D({ trip, pageId }: HighlightStage3DProps) {
         // Day 9: Cathay Jet Flying Home MEL → HKG
         tick = buildCloudFlightScene('#006564');
       }
+    } else if (theme === 'hokkaido') {
+      // =====================================================
+      // HOKKAIDO WINTER 3D DAY HIGHLIGHTS + DRIFTING SNOW!
+      // =====================================================
+      const addSnowParticles = () => {
+        const count = 140;
+        const arr = new Float32Array(count * 3);
+        for (let i = 0; i < count; i++) {
+          arr[i * 3] = (Math.random() - 0.5) * 6.5;
+          arr[i * 3 + 1] = Math.random() * 4.2 + 0.2;
+          arr[i * 3 + 2] = (Math.random() - 0.5) * 6.5;
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+        const mat = new THREE.PointsMaterial({ color: '#FFFFFF', size: 0.085, transparent: true, opacity: 0.9 });
+        const pts = new THREE.Points(geo, mat);
+        scene.add(pts);
+        disposables.push(geo, mat);
+        return (dt: number) => {
+          const p = geo.attributes.position as THREE.BufferAttribute;
+          for (let i = 0; i < count; i++) {
+            let y = p.getY(i) - dt * 0.72;
+            if (y < 0.1) y = 4.3;
+            p.setY(i, y);
+          }
+          p.needsUpdate = true;
+        };
+      };
+
+      const addSnowPine = (x: number, z: number, scale = 1) => {
+        const pine = new THREE.Group();
+        const trunk = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.06, 0.09, 0.35, 6),
+          new THREE.MeshStandardMaterial({ color: '#5C4033', roughness: 0.9 }),
+        );
+        trunk.position.y = 0.18;
+        const greenMat = new THREE.MeshStandardMaterial({ color: '#2F5E4E', roughness: 0.85, flatShading: true });
+        const snowMat = new THREE.MeshStandardMaterial({ color: '#F8FAFC', roughness: 0.7, flatShading: true });
+        const c1 = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.72, 7), greenMat);
+        c1.position.y = 0.62;
+        const c2 = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.58, 7), greenMat);
+        c2.position.y = 1.02;
+        const cap = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.34, 7), snowMat);
+        cap.position.y = 1.24;
+        pine.add(trunk, c1, c2, cap);
+        pine.position.set(x, 0.08, z);
+        pine.scale.setScalar(scale);
+        scene.add(pine);
+      };
+
+      if (pageId === 1) {
+        // Day 1: Snowy New Chitose Runway + Cathay Jet!
+        addPedestal('#E8F1F8', '#1E293B');
+        const snowTick = addSnowParticles();
+        const runway = new THREE.Mesh(
+          new THREE.BoxGeometry(1.4, 0.04, 3.6),
+          new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.85 }),
+        );
+        runway.position.y = 0.1;
+        scene.add(runway);
+        addSnowPine(-1.35, -0.8, 0.85);
+        addSnowPine(1.35, 0.6, 0.9);
+        const cxPlane = createAirplaneModel('#006564');
+        cxPlane.group.scale.setScalar(1.3);
+        cxPlane.group.position.set(0, 1.28, 0);
+        cxPlane.group.rotation.x = 0.12;
+        scene.add(cxPlane.group);
+        orbit.target.set(0, 0.85, 0);
+        tick = (t, dt) => {
+          snowTick(dt);
+          cxPlane.group.position.y = 1.28 + Math.sin(t * 2) * 0.12;
+          cxPlane.group.rotation.z = Math.sin(t * 1.4) * 0.06;
+        };
+      } else if (pageId === 2) {
+        // Day 2: Ningle Terrace (森林精靈露台) Glowing Snow Cabins!
+        addPedestal('#EEF5FB', '#22324A');
+        const snowTick = addSnowParticles();
+        const woodMat = new THREE.MeshStandardMaterial({ color: '#7C4D33', roughness: 0.8 });
+        const snowRoof = new THREE.MeshStandardMaterial({ color: '#F8FAFC', roughness: 0.65 });
+        const glowWin = new THREE.MeshStandardMaterial({
+          color: '#FDE68A',
+          emissive: '#F59E0B',
+          emissiveIntensity: 1.15,
+        });
+
+        const cabins: [number, number, number][] = [
+          [-0.75, 0.15, 0.25],
+          [0.72, -0.15, -0.3],
+          [0.05, 0.85, 0.05],
+        ];
+        for (const [cx, cz, ry] of cabins) {
+          const cab = new THREE.Group();
+          const box = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.58, 0.72), woodMat);
+          box.position.y = 0.36;
+          box.castShadow = true;
+          const roof = new THREE.Mesh(new THREE.ConeGeometry(0.68, 0.52, 4), snowRoof);
+          roof.rotation.y = Math.PI / 4;
+          roof.position.y = 0.9;
+          const win = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.24, 0.74), glowWin);
+          win.position.y = 0.36;
+          cab.add(box, roof, win);
+          cab.position.set(cx, 0.04, cz);
+          cab.rotation.y = ry;
+          scene.add(cab);
+        }
+        addSnowPine(-1.25, -0.9, 1.05);
+        addSnowPine(0.15, -1.15, 1.25);
+        addSnowPine(1.35, 0.85, 0.95);
+        orbit.target.set(0, 0.65, 0);
+        tick = (_, dt) => snowTick(dt);
+      } else if (pageId === 3) {
+        // Day 3: Asahikawa Daikokuya Jingisukan Dome Grill + Snow SUV!
+        addPedestal('#E8F1F8', '#22324A');
+        const snowTick = addSnowParticles();
+        const ironMat = new THREE.MeshStandardMaterial({ color: '#1F2937', roughness: 0.45, metalness: 0.6 });
+        const emberMat = new THREE.MeshStandardMaterial({
+          color: '#EA580C',
+          emissive: '#EF4444',
+          emissiveIntensity: 0.9,
+        });
+
+        const stove = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.84, 0.42, 20), ironMat);
+        stove.position.set(-0.35, 0.3, 0);
+        const ember = new THREE.Mesh(new THREE.CylinderGeometry(0.66, 0.66, 0.08, 18), emberMat);
+        ember.position.set(-0.35, 0.52, 0);
+        const domeGrill = new THREE.Mesh(
+          new THREE.SphereGeometry(0.74, 20, 14, 0, Math.PI * 2, 0, Math.PI / 2),
+          ironMat,
+        );
+        domeGrill.scale.set(1, 0.58, 1);
+        domeGrill.position.set(-0.35, 0.55, 0);
+        scene.add(stove, ember, domeGrill);
+
+        const steams: THREE.Mesh[] = [];
+        for (let i = 0; i < 4; i++) {
+          const st = new THREE.Mesh(
+            new THREE.SphereGeometry(0.11, 8, 8),
+            new THREE.MeshStandardMaterial({ color: '#FFFFFF', transparent: true, opacity: 0.72 }),
+          );
+          scene.add(st);
+          steams.push(st);
+        }
+
+        const car = createCarModel('#E2E8F0');
+        car.group.scale.setScalar(1.0);
+        car.group.position.set(0.95, 0.09, 0.45);
+        car.group.rotation.y = -0.5;
+        scene.add(car.group);
+
+        orbit.target.set(0, 0.65, 0);
+        tick = (t, dt) => {
+          snowTick(dt);
+          steams.forEach((st, idx) => {
+            const c = (t * 0.8 + idx * 0.25) % 1;
+            st.position.set(-0.35 + Math.sin(t * 2 + idx) * 0.14, 1.05 + c * 0.85, Math.cos(t * 1.5 + idx) * 0.12);
+            st.scale.setScalar(0.7 + c * 1.15);
+            (st.material as THREE.MeshStandardMaterial).opacity = (1 - c) * 0.7;
+          });
+        };
+      } else if (pageId === 4) {
+        // Day 4: Sapporo Snow Festival Giant Snow Castle + TV Tower!
+        addPedestal('#E6F0FA', '#22324A');
+        const snowTick = addSnowParticles();
+        const iceMat = new THREE.MeshStandardMaterial({ color: '#F0F9FF', roughness: 0.3, metalness: 0.08 });
+
+        // Carved Snow Castle Sculpture
+        const keep = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.82, 0.95), iceMat);
+        keep.position.set(-0.25, 0.5, 0.15);
+        keep.castShadow = true;
+        scene.add(keep);
+        for (const [tx, tz] of [
+          [-0.82, -0.22],
+          [0.32, -0.22],
+          [-0.82, 0.52],
+          [0.32, 0.52],
+        ]) {
+          const turret = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.2, 1.15, 8), iceMat);
+          turret.position.set(tx, 0.66, tz);
+          const spire = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.44, 8), iceMat);
+          spire.position.set(tx, 1.44, tz);
+          scene.add(turret, spire);
+        }
+
+        // Red & White Sapporo TV Tower beside it!
+        const tvTower = new THREE.Mesh(
+          new THREE.ConeGeometry(0.32, 2.0, 4),
+          new THREE.MeshStandardMaterial({ color: '#DC2626', roughness: 0.4 }),
+        );
+        tvTower.position.set(1.15, 1.08, -0.45);
+        const clockDeck = new THREE.Mesh(
+          new THREE.BoxGeometry(0.34, 0.2, 0.34),
+          new THREE.MeshStandardMaterial({ color: '#F8FAFC', emissive: '#38BDF8', emissiveIntensity: 0.6 }),
+        );
+        clockDeck.position.set(1.15, 1.32, -0.45);
+        scene.add(tvTower, clockDeck);
+
+        orbit.target.set(0.1, 0.85, 0);
+        orbit.r = 6.4;
+        orbit.gR = 6.4;
+        tick = (_, dt) => snowTick(dt);
+      } else if (pageId === 5) {
+        // Day 5: Mount Yotei (Hokkaido's Mt. Fuji) over Niseko!
+        addPedestal('#EDF5FC', '#22324A');
+        const snowTick = addSnowParticles();
+        const peak = new THREE.Mesh(
+          new THREE.ConeGeometry(1.78, 2.05, 12),
+          new THREE.MeshStandardMaterial({ color: '#F8FAFC', roughness: 0.62, flatShading: true }),
+        );
+        peak.position.set(0, 1.1, -0.2);
+        peak.castShadow = true;
+        scene.add(peak);
+
+        addSnowPine(-1.25, 0.85, 0.95);
+        addSnowPine(-0.55, 1.15, 0.78);
+        addSnowPine(0.85, 1.05, 0.92);
+        addSnowPine(1.35, 0.45, 0.8);
+
+        orbit.target.set(0, 0.95, 0);
+        orbit.r = 6.5;
+        orbit.gR = 6.5;
+        tick = (_, dt) => snowTick(dt);
+      } else if (pageId === 6) {
+        // Day 6: Niseko Annupuri Ski Slope + Chairlift + Carving 3D Skier!
+        addPedestal('#EDF6FD', '#22324A');
+        const snowTick = addSnowParticles();
+        const slope = new THREE.Mesh(
+          new THREE.BoxGeometry(2.8, 0.22, 2.5),
+          new THREE.MeshStandardMaterial({ color: '#F8FAFC', roughness: 0.55 }),
+        );
+        slope.rotation.x = 0.36;
+        slope.position.set(0, 0.68, 0);
+        slope.receiveShadow = true;
+        scene.add(slope);
+
+        addSnowPine(-1.35, -0.6, 0.95);
+        addSnowPine(1.3, -0.5, 0.88);
+
+        // Animated 3D Skier carving S-turns down Annupuri!
+        const skier = new THREE.Group();
+        const skiMat = new THREE.MeshStandardMaterial({ color: '#0284C7', roughness: 0.3 });
+        for (const sx of [-0.07, 0.07]) {
+          const ski = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.02, 0.52), skiMat);
+          ski.position.set(sx, 0.02, 0);
+          skier.add(ski);
+        }
+        const jacket = new THREE.Mesh(
+          new THREE.CapsuleGeometry(0.09, 0.22, 6, 8),
+          new THREE.MeshStandardMaterial({ color: '#D95D39' }),
+        );
+        jacket.position.y = 0.28;
+        const helmet = new THREE.Mesh(
+          new THREE.SphereGeometry(0.095, 12, 10),
+          new THREE.MeshStandardMaterial({ color: '#1E293B' }),
+        );
+        helmet.position.y = 0.5;
+        skier.add(jacket, helmet);
+        scene.add(skier);
+
+        orbit.target.set(0, 0.8, 0);
+        orbit.r = 6.3;
+        orbit.gR = 6.3;
+        tick = (t, dt) => {
+          snowTick(dt);
+          const u = (t * 0.45) % 1;
+          const z = -0.95 + u * 1.9;
+          const y = 1.15 - u * 0.72;
+          const x = Math.sin(u * Math.PI * 3) * 0.52;
+          skier.position.set(x, y, z);
+          skier.rotation.y = Math.cos(u * Math.PI * 3) * 0.45;
+          skier.rotation.z = -Math.cos(u * Math.PI * 3) * 0.18;
+        };
+      } else {
+        tick = buildCloudFlightScene('#006564');
+      }
     }
 
     // Smooth Pointer Orbit & Zoom
@@ -944,7 +1228,12 @@ export function HighlightStage3D({ trip, pageId }: HighlightStage3DProps) {
     };
   }, [pageId, trip.id, theme]);
 
-  const spotsMap = theme === 'melbourne' ? MELBOURNE_SPOTS : HIROSHIMA_SPOTS;
+  const spotsMap =
+    theme === 'melbourne'
+      ? MELBOURNE_SPOTS
+      : theme === 'hokkaido'
+        ? HOKKAIDO_SPOTS
+        : HIROSHIMA_SPOTS;
   const spotInfo =
     pageId === 'overview'
       ? {

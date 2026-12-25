@@ -1,4 +1,5 @@
 import type { AirportInfo, Trip } from '../types/travel';
+import { HOKKAIDO_TRIP } from './hokkaidoTrip';
 import { MEL_AIRPORT, MELBOURNE_TRIP } from './melbourneTrip';
 
 export const AIRPORTS: Record<string, AirportInfo> = {
@@ -1187,4 +1188,4 @@ export const HIROSHIMA_TRIP: Trip = {
   ],
 };
 
-export const DEFAULT_TRIPS: Trip[] = [HIROSHIMA_TRIP, MELBOURNE_TRIP];
+export const DEFAULT_TRIPS: Trip[] = [HIROSHIMA_TRIP, MELBOURNE_TRIP, HOKKAIDO_TRIP];
